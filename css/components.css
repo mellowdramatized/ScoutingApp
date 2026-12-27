@@ -580,3 +580,276 @@
         transform: translate(-50%, -50%) scale(1);
     }
 }
+
+/* ==========================================================================
+   DYNAMIC SEASON FORMS & SEASON BUILDER
+   ========================================================================== */
+.dyn-season-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 18px;
+    background: var(--field-bg);
+    border: 1px solid var(--border-grey);
+    border-left: 5px solid var(--accent-color);
+    border-radius: var(--border-radius-md);
+    margin-bottom: 15px;
+}
+
+.dyn-score-preview {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-weight: 900;
+    font-size: 0.9rem;
+    letter-spacing: 0.5px;
+}
+
+.dyn-score-chip {
+    background: var(--bg-black);
+    border: 1px solid var(--border-grey);
+    padding: 6px 12px;
+    border-radius: 20px;
+    color: var(--text-white);
+}
+
+.dyn-score-chip strong {
+    color: var(--accent-color);
+}
+
+.dyn-counter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 14px;
+    margin-bottom: 15px;
+}
+
+.dyn-counter-card {
+    background: var(--field-bg);
+    border: 1px solid var(--border-grey);
+    border-radius: var(--border-radius-md);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.dyn-counter-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.dyn-counter-title {
+    font-weight: 900;
+    font-size: 0.95rem;
+    color: var(--text-white);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.dyn-counter-pts {
+    font-size: 0.75rem;
+    font-weight: 900;
+    color: var(--accent-color);
+    background: var(--bg-black);
+    border: 1px solid var(--border-grey);
+    padding: 3px 8px;
+    border-radius: 12px;
+    white-space: nowrap;
+}
+
+.dyn-counter-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.dyn-counter-btn {
+    min-width: 52px;
+    min-height: 52px;
+    border-radius: 10px;
+    border: 2px solid var(--border-light);
+    background: var(--bg-black);
+    color: var(--text-white);
+    font-size: 1.5rem;
+    font-weight: 900;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: var(--transition-smooth);
+    user-select: none;
+    touch-action: manipulation;
+}
+
+.dyn-counter-btn.plus {
+    border-color: var(--success-color);
+    color: var(--success-color);
+}
+
+.dyn-counter-btn.plus:hover {
+    background: var(--success-color);
+    color: #fff;
+}
+
+.dyn-counter-btn.minus {
+    border-color: var(--danger-color);
+    color: var(--danger-color);
+}
+
+.dyn-counter-btn.minus:hover {
+    background: var(--danger-color);
+    color: #fff;
+}
+
+.dyn-counter-input {
+    flex: 1;
+    text-align: center;
+    font-size: 1.5rem !important;
+    font-weight: 900;
+    padding: 10px !important;
+    min-width: 60px;
+}
+
+.dyn-pit-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 18px;
+}
+
+.dyn-pit-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* Season Builder Admin UI */
+.sb-toolbar {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px dashed var(--border-grey);
+}
+
+.sb-section {
+    background: var(--field-bg);
+    border: 1px solid var(--border-grey);
+    border-radius: var(--border-radius-md);
+    padding: 18px;
+    margin-bottom: 18px;
+}
+
+.sb-section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.sb-section-title {
+    font-weight: 900;
+    font-size: 0.95rem;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--accent-color);
+}
+
+.sb-item-card {
+    background: var(--bg-black);
+    border: 1px solid var(--border-grey);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 12px;
+}
+
+.sb-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+}
+
+.sb-col {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1;
+    min-width: 130px;
+}
+
+.sb-col label {
+    font-size: 0.7rem;
+    font-weight: 900;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.sb-input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border-light);
+    background: var(--field-bg);
+    color: var(--text-white);
+    font-size: 0.95rem;
+    font-family: inherit;
+}
+
+.sb-btn {
+    padding: 9px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border-light);
+    background: var(--card-grey);
+    color: var(--text-white);
+    font-weight: 900;
+    font-size: 0.78rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: var(--transition-smooth);
+}
+
+.sb-btn:hover {
+    border-color: var(--accent-color);
+    color: var(--accent-color);
+}
+
+.sb-btn-add {
+    border-color: var(--success-color);
+    color: var(--success-color);
+}
+
+.sb-btn-add:hover {
+    background: var(--success-color);
+    color: #fff;
+}
+
+.sb-btn-del {
+    border-color: var(--danger-color);
+    color: var(--danger-color);
+}
+
+.sb-btn-del:hover {
+    background: var(--danger-color);
+    color: #fff;
+}
+
+.sb-sublist {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--border-grey);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}

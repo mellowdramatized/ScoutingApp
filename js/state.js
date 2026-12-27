@@ -1,4 +1,7 @@
 export const State = {
+    seasonConfig: null,
+    myAssignments: [],
+    currentUserId: null,
     statboticsCache: {},
     wobotMatchData: [],
     activeProfileTeam: null,

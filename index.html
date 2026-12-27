@@ -46,33 +46,59 @@
                 SCOUTING DASHBOARD
             </p>
             <div class="scout-form" style="max-width:500px;" id="auth-form-container">
-                <div style="display:flex; flex-direction:column; gap:12px; text-align:left;">
-                    <label>EMAIL ADDRESS</label>
-                    <input type="email" id="email" placeholder="email@team.com" autocomplete="email">
+                <div style="display:flex; gap:10px; margin-bottom:10px;">
+                    <button type="button" id="auth-tab-quick" onclick="switchAuthMode('quick')" class="submit-btn"
+                        style="flex:1; padding:12px 10px; font-size:0.8rem; letter-spacing:1px;">QUICK JOIN (SCOUTERS)</button>
+                    <button type="button" id="auth-tab-account" onclick="switchAuthMode('account')" class="submit-btn"
+                        style="flex:1; padding:12px 10px; font-size:0.8rem; letter-spacing:1px; background:var(--field-bg); border:1px solid var(--border-light); color:var(--text-muted); box-shadow:none;">ACCOUNT LOGIN</button>
                 </div>
 
-                <div style="display:flex; flex-direction:column; gap:12px; text-align:left;">
-                    <label>PASSWORD</label>
-                    <div style="position:relative; width:100%;">
-                        <input type="password" id="password" placeholder="••••••••"
-                            style="padding-right: 80px; width:100%; box-sizing: border-box;">
-                        <span id="toggle-pass" onclick="togglePasswordVisibility()"
-                            style="position:absolute; right:20px; top:50%; transform:translateY(-50%); cursor:pointer; font-size:0.9rem; font-weight:bold; color:var(--text-muted);">SHOW</span>
+                <div id="quick-join-panel" style="display:flex; flex-direction:column; gap:16px; text-align:left;">
+                    <p style="font-size:0.85rem; color:var(--text-muted); margin:0;">
+                        No password needed. Enter your name and team code to start scouting and receive auto-assigned teams.
+                    </p>
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <label for="quick-name">YOUR NAME (FIRST + LAST INITIAL)</label>
+                        <input type="text" id="quick-name" placeholder="e.g. Alex M" maxlength="30">
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <label for="quick-team-code" style="color:var(--accent-color);">TEAM CODE</label>
+                        <input type="text" id="quick-team-code" placeholder="Enter team code">
+                    </div>
+                    <div style="margin-top: 10px;">
+                        <button type="button" onclick="handleQuickJoin()" class="submit-btn" id="quick-join-btn">START SCOUTING</button>
                     </div>
                 </div>
 
-                <div
-                    style="display:flex; flex-direction:column; gap:12px; text-align:left; border-top: 2px dashed var(--border-grey); padding-top: 20px; margin-top: 10px;">
-                    <label style="color:var(--accent-color);">TEAM CODE (NEW SCOUTERS ONLY)</label>
-                    <input type="text" id="team-code" placeholder="Leave blank to log in">
-                </div>
+                <div id="account-login-panel" class="hidden" style="display:flex; flex-direction:column; gap:20px;">
+                    <div style="display:flex; flex-direction:column; gap:12px; text-align:left;">
+                        <label>EMAIL ADDRESS</label>
+                        <input type="email" id="email" placeholder="email@team.com" autocomplete="email">
+                    </div>
 
-                <div id="login-controls" style="margin-top: 25px;">
-                    <button onclick="handleAuth()" class="submit-btn" id="login-trigger-btn">ENTER DASHBOARD</button>
+                    <div style="display:flex; flex-direction:column; gap:12px; text-align:left;">
+                        <label>PASSWORD</label>
+                        <div style="position:relative; width:100%;">
+                            <input type="password" id="password" placeholder="••••••••"
+                                style="padding-right: 80px; width:100%; box-sizing: border-box;">
+                            <span id="toggle-pass" onclick="togglePasswordVisibility()"
+                                style="position:absolute; right:20px; top:50%; transform:translateY(-50%); cursor:pointer; font-size:0.9rem; font-weight:bold; color:var(--text-muted);">SHOW</span>
+                        </div>
+                    </div>
+
+                    <div
+                        style="display:flex; flex-direction:column; gap:12px; text-align:left; border-top: 2px dashed var(--border-grey); padding-top: 20px; margin-top: 10px;">
+                        <label style="color:var(--accent-color);">TEAM CODE (NEW ACCOUNTS ONLY)</label>
+                        <input type="text" id="team-code" placeholder="Leave blank to log in">
+                    </div>
+
+                    <div id="login-controls" style="margin-top: 15px;">
+                        <button onclick="handleAuth()" class="submit-btn" id="login-trigger-btn">ENTER DASHBOARD</button>
+                    </div>
                 </div>
 
                 <div id="auth-error"
-                    style="color:var(--primary-color); margin-top:25px; font-weight: 950; font-size: 1rem; min-height: 28px;">
+                    style="color:var(--primary-color); margin-top:15px; font-weight: 950; font-size: 1rem; min-height: 28px;">
                 </div>
 
                 <div
@@ -99,6 +125,9 @@
                 <span id="conn-pill" class="status-pill online">ONLINE</span>
                 <span id="global-event-display"
                     style="color:var(--accent-color); font-weight:900; letter-spacing:2px; font-size:0.9rem; padding: 5px 12px; border: 1px dashed var(--accent-color); border-radius: 5px;">EVENT:
+                    LOADING...</span>
+                <span id="global-season-display"
+                    style="color:var(--success-color); font-weight:900; letter-spacing:2px; font-size:0.9rem; padding: 5px 12px; border: 1px dashed var(--success-color); border-radius: 5px;">SEASON:
                     LOADING...</span>
                 <span id="user-display"
                     style="font-weight:950; color: var(--primary-color); letter-spacing: 1.5px;"></span>
@@ -146,6 +175,8 @@
             <div
                 style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 20px; flex-wrap:wrap; gap:20px;">
                 <h1 style="margin:0; border:none;">My Assigned Teams</h1>
+                <button type="button" id="btn-tasks-next-team" onclick="loadNextAssignedTeam()" class="submit-btn"
+                    style="width:auto; padding:12px 24px; font-size:0.85rem;">SCOUT NEXT TEAM ⏭️</button>
             </div>
 
             <div class="dashboard-grid" style="grid-template-columns: 1fr 1fr; margin-bottom: 30px; gap: 20px;">
@@ -170,6 +201,18 @@
 
             <div id="tasks-list"
                 style="display:grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap:30px;"></div>
+
+            <div id="scouted-teams-section" class="card" style="margin-top: 35px; border-top: 4px solid var(--success-color);">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom: 18px;">
+                    <div>
+                        <h2 class="sub-title" style="color:var(--success-color); margin-bottom: 4px;">Already Scouted Teams</h2>
+                        <p style="color:var(--text-muted); font-size:0.85rem; margin:0;">Submitted pit scouting reports for the active event.</p>
+                    </div>
+                    <span id="scouted-teams-count" class="status-pill online">0 SCOUTED</span>
+                </div>
+                <div id="scouted-teams-list"
+                    style="display:grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap:20px;"></div>
+            </div>
         </div>
 
         <div id="view-scout" class="view-section hidden">
@@ -195,32 +238,41 @@
 
                 <form class="scout-form" id="scout-form" onsubmit="handleScoutSubmit(event)">
 
+                    <div id="pit-next-team-bar" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding:12px 16px; background:var(--field-bg); border:1px solid var(--border-grey); border-left:5px solid var(--primary-color); border-radius:var(--border-radius-md);">
+                        <div>
+                            <div style="font-size:0.72rem; color:var(--text-muted); font-weight:900; text-transform:uppercase; letter-spacing:1px;">ASSIGNED QUEUE</div>
+                            <div id="pit-next-team-label" style="font-weight:900; color:var(--text-white); font-size:0.95rem;">Checking next team...</div>
+                        </div>
+                        <button type="button" id="btn-next-scout-team" onclick="loadNextAssignedTeam()" class="sb-btn" style="border-color:var(--primary-color); color:var(--primary-color); padding:10px 16px;">NEXT TEAM ⏭️</button>
+                    </div>
+
+                    <datalist id="event-team-options"></datalist>
+
                     <div class="form-section-header" style="margin-top: 0;">SECTION 1: THE BASICS</div>
                     <div style="display:flex; gap:20px;">
                         <div style="flex:1; display:flex; flex-direction:column; gap:8px;"><label>Team #</label><input
-                                type="number" id="f-team" placeholder="e.g. 141" required></div>
+                                type="number" id="f-team" list="event-team-options" oninput="handlePitTeamInput(this.value)" placeholder="e.g. 141" required></div>
                         <div style="flex:2; display:flex; flex-direction:column; gap:8px;"><label>Robot Name /
                                 Nickname</label><input type="text" id="f-nickname" placeholder="e.g. Wobot"></div>
                         <div style="flex:2; display:flex; flex-direction:column; gap:8px;"><label>Team
-                                Name</label><input type="text" id="f-teamname" placeholder="e.g. Wobot"></div>
+                                Name</label><input type="text" id="f-teamname" oninput="this.dataset.autofilled='false'" placeholder="e.g. Wobot"></div>
                     </div>
                     <div style="display:flex; flex-direction:column; gap:8px;"><label>Your Initials
                             (Scouter)</label><input type="text" id="f-initials" placeholder="e.g. CK" required></div>
 
-                    <div class="form-section-header">SECTION 2: CHASSIS & NAV</div>
-                    <div style="display:flex; flex-direction:column; gap:8px;">
-                        <label>What drivetrain are you running?</label>
-                        <select id="f-drive">
-                            <option value="Swerve">Swerve Drive</option>
-                            <option value="Tank">Tank</option>
-                            <option value="Mecanum">Mecanum</option>
-                            <option value="Other">Custom / Other</option>
-                        </select>
-                    </div>
-
-                    <div style="display:flex; gap:20px;">
-                        <div style="flex:1; display:flex; flex-direction:column; gap:8px;">
-                            <label>Drive Motors?</label>
+                    <div class="form-section-header">SECTION 2: CHASSIS & INTAKE</div>
+                    <div style="display:flex; gap:20px; flex-wrap:wrap;">
+                        <div style="flex:1; min-width:180px; display:flex; flex-direction:column; gap:8px;">
+                            <label>Drivetrain Type</label>
+                            <select id="f-drive">
+                                <option value="Swerve">Swerve Drive</option>
+                                <option value="Tank">Tank</option>
+                                <option value="Mecanum">Mecanum</option>
+                                <option value="Other">Custom / Other</option>
+                            </select>
+                        </div>
+                        <div style="flex:1; min-width:180px; display:flex; flex-direction:column; gap:8px;">
+                            <label>Drive Motors</label>
                             <select id="f-motor">
                                 <option value="Kraken X60">Kraken X60 / X44</option>
                                 <option value="Falcon 500">Falcon 500</option>
@@ -229,14 +281,15 @@
                                 <option value="Other">Other</option>
                             </select>
                         </div>
-                        <div style="flex:1; display:flex; flex-direction:column; gap:8px;">
-                            <label>Obstacle Clearance?</label>
-                            <select id="f-terrain">
-                                <option value="Easily drives OVER the BUMP">Can clear the Bump</option>
-                                <option value="Easily drives UNDER the TRENCH">Can fit under Trench</option>
-                                <option value="Can do BOTH seamlessly">Can do BOTH</option>
-                            </select>
-                        </div>
+                    </div>
+
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <label>Intake Capability</label>
+                        <select id="f-intake">
+                            <option value="Floor Sweep">Ground / Floor Intake</option>
+                            <option value="Human Player Station">Human Player Station Only</option>
+                            <option value="Both">Both</option>
+                        </select>
                     </div>
 
                     <div class="tag-checkbox-wrapper" style="margin-top: 10px;">
@@ -245,37 +298,8 @@
                                 Chassis]</strong></label>
                     </div>
 
-                    <div class="form-section-header">SECTION 3: TELEOP & SCORING</div>
-                    <div style="display:flex; flex-direction:column; gap:8px;">
-                        <label>Ground intake or station only?</label>
-                        <select id="f-intake">
-                            <option value="Floor Sweep">Ground / Floor Intake</option>
-                            <option value="CHUTE & OUTPOST (Human Player)">Human Player Station Only</option>
-                            <option value="Both">Both</option>
-                        </select>
-                    </div>
-
-                    <div style="display:flex; gap:20px;">
-                        <div style="flex:1; display:flex; flex-direction:column; gap:8px;"><label>Max Fuel
-                                Capacity?</label><input type="number" id="f-capacity" placeholder="e.g. 15"></div>
-                        <div style="flex:1; display:flex; flex-direction:column; gap:8px;"><label>Rough Shooting
-                                %?</label><input type="number" id="f-fuel-accuracy" placeholder="e.g 70"></div>
-                    </div>
-
-                    <div style="display:flex; gap:20px;">
-                        <div style="flex:1; display:flex; flex-direction:column; gap:8px;">
-                            <label>Where do you normally shoot from?</label>
-                            <input type="text" id="f-fuel_range" placeholder="e.g. Against the HUB, TOWER, Anywhere?">
-                        </div>
-                        <div style="flex:1; display:flex; flex-direction:column; gap:8px;">
-                            <label>Shooter or Feeder?</label>
-                            <select id="f-scoring">
-                                <option value="High-speed Shooter">Shooter</option>
-                                <option value="High-volume Dumper">Feeder</option>
-                                <option value="Do not score FUEL">We don't score fuel</option>
-                            </select>
-                        </div>
-                    </div>
+                    <div class="form-section-header">SECTION 3: SEASON-SPECIFIC SPECS</div>
+                    <div id="dynamic-pit-fields"></div>
 
                     <p
                         style="color:var(--text-muted); font-size:0.85rem; margin-top:15px; margin-bottom: -5px; font-weight:bold; text-transform:uppercase;">
@@ -283,29 +307,25 @@
                     <div class="tag-grid">
                         <div class="tag-checkbox-wrapper">
                             <input type="checkbox" id="tag-feeder-floor">
-                            <label for="tag-feeder-floor"><strong style="color:var(--success-color);">[Fast Solo
-                                    Team]</strong> - Can Feed Its Self Consistently</label>
+                            <label for="tag-feeder-floor"><strong style="color:var(--success-color);">[Solo
+                                    Feeder]</strong> - Feeds & cycles independently</label>
                         </div>
                         <div class="tag-checkbox-wrapper">
                             <input type="checkbox" id="tag-feeder-human">
                             <label for="tag-feeder-human"><strong style="color:var(--success-color);">[Human
-                                    Feeder]</strong> - Cycles Fuel To the chute</label>
+                                    Feeder]</strong> - Passes / cycles to station</label>
                         </div>
                     </div>
 
                     <div class="form-section-header">SECTION 4: AUTON</div>
-                    <div style="display:flex; gap:20px;">
-                        <div style="flex:1; display:flex; flex-direction:column; gap:8px;">
-                            <label>Preferred Starting Spot?</label>
-                            <select id="f-auton-start-pos">
-                                <option value="Any">Flexible / Any</option>
-                                <option value="Left Only">Left Only</option>
-                                <option value="Center Only">Center Only</option>
-                                <option value="Right Only">Right Only</option>
-                            </select>
-                        </div>
-                        <div style="flex:1; display:flex; flex-direction:column; gap:8px;"><label>Avg Auton Fuel
-                                Scored?</label><input type="number" id="f-auton-fuel" placeholder="e.g. 3"></div>
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <label>Preferred Starting Spot?</label>
+                        <select id="f-auton-start-pos">
+                            <option value="Any">Flexible / Any</option>
+                            <option value="Left Only">Left Only</option>
+                            <option value="Center Only">Center Only</option>
+                            <option value="Right Only">Right Only</option>
+                        </select>
                     </div>
 
                     <p
@@ -315,7 +335,7 @@
                         <div class="tag-checkbox-wrapper">
                             <input type="checkbox" id="tag-static-auton">
                             <label for="tag-static-auton"><strong style="color:var(--accent-color);">[Static
-                                    Auton]</strong> - Shoots and stays put</label>
+                                    Auton]</strong> - Scores and stays put</label>
                         </div>
                         <div class="tag-checkbox-wrapper">
                             <input type="checkbox" id="tag-center-half">
@@ -329,29 +349,7 @@
                         </div>
                     </div>
 
-                    <div class="form-section-header">SECTION 5: ENDGAME</div>
-                    <div style="display:flex; gap:20px;">
-                        <div style="flex:1; display:flex; flex-direction:column; gap:8px;">
-                            <label>How high can you climb?</label>
-                            <select id="f-max-climb">
-                                <option value="Cannot Climb">No Climb</option>
-                                <option value="Level 1 (Low Rung - 27 inch)">L1 (Low)</option>
-                                <option value="Level 2 (Mid Rung - 45 inch)">L2 (Mid)</option>
-                                <option value="Level 3 (High Rung - 63 inch)">L3 (High)</option>
-                            </select>
-                        </div>
-                        <div style="flex:1; display:flex; flex-direction:column; gap:8px;">
-                            <label>Roughly how fast is the climb?</label>
-                            <select id="f-climb-speed">
-                                <option value="N/A">N/A</option>
-                                <option value="Under 5 Seconds">Under 5 Seconds</option>
-                                <option value="5-10 Seconds">5-10 Seconds</option>
-                                <option value="10+ Seconds">10+ Seconds</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="form-section-header">SECTION 6: STRATEGY & NOTES</div>
+                    <div class="form-section-header">SECTION 5: STRATEGY & NOTES</div>
                     <div style="display:flex; flex-direction:column; gap:8px;"><label>Anything cool or unique on the bot
                             we should know about?</label><textarea id="f-proud" rows="2"
                             placeholder="Record their response here..."></textarea></div>
@@ -376,16 +374,18 @@
 
         <div id="view-match-eval" class="view-section hidden">
             <h1>Post-Match Evaluation</h1>
-            <p style="color:var(--text-muted); margin-bottom: 25px; font-weight: 800;">Qualitative scouting. We rely on
-                Statbotics for points. Use this to record driver skill, breakdowns, and strategy notes.</p>
+            <p id="match-eval-subtitle" style="color:var(--text-muted); margin-bottom: 25px; font-weight: 800;">Dynamic
+                match scoring, endgame tracking, driver skill, breakdowns, and strategy notes.</p>
 
-            <div class="scout-form" style="max-width: 800px; padding: 30px;">
+            <div class="scout-form" style="max-width: 850px; padding: 30px;">
                 <div style="display:flex; gap:15px; margin-bottom: 20px;">
                     <div style="flex:1;"><label>Match #</label><input type="text" id="m-match" placeholder="e.g. QM12"
                             style="font-size:1.5rem; text-align:center; font-weight:900;" required></div>
-                    <div style="flex:1;"><label>Team #</label><input type="number" id="m-team" placeholder="e.g. 141"
-                            style="font-size:1.5rem; text-align:center; font-weight:900;" required></div>
+                    <div style="flex:1;"><label>Team #</label><input type="number" id="m-team" list="event-team-options" oninput="handleMatchTeamInput(this.value)" placeholder="e.g. 141"
+                            style="font-size:1.5rem; text-align:center; font-weight:900;" required><div id="m-team-name-preview" style="font-size:0.8rem; color:var(--accent-color); font-weight:900; text-align:center; margin-top:4px; min-height:18px;"></div></div>
                 </div>
+
+                <div id="dynamic-match-fields"></div>
 
                 <div style="display:flex; flex-direction:column; gap:8px;">
                     <label>Driver Skill / Field Awareness</label>
@@ -699,6 +699,14 @@
                 </div>
             </div>
 
+            <div class="card" id="season-builder-card" style="border: 2px solid var(--admin-color); margin-bottom: 30px;">
+                <h2 class="sub-title" style="color: var(--admin-color);">Season Builder</h2>
+                <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">Configure game pieces,
+                    scoring locations, endgame options, ranking points, and custom pit fields for any FRC season
+                    without code or SQL edits.</p>
+                <div id="season-builder-container"></div>
+            </div>
+
             <div class="dashboard-grid" style="grid-template-columns: 1fr 1fr; margin-bottom: 30px;">
                 <div class="card">
                     <h2 class="sub-title">Generate Alliance Partner Link</h2>
@@ -707,8 +715,9 @@
                 </div>
                 <div class="card">
                     <h2 class="sub-title">Auto-Assign Teams</h2>
-                    <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">Automatically balance
-                        un-scouted teams from the current event across all Scouters.</p>
+                    <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 15px;">Automatically balance
+                        un-scouted teams across active checked-in scouters (including Temp & Quick-Join scouters).</p>
+                    <div id="admin-scouter-pool" style="margin-bottom: 16px;"></div>
                     <button onclick="autoAssign()" class="submit-btn"
                         style="background:var(--success-color); width:100%; padding:18px 25px; font-size: 0.9rem;">AUTO-BALANCE
                         ROSTER</button>
