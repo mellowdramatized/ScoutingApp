@@ -200,9 +200,9 @@
             </div>
 
             <div id="tasks-list"
-                style="display:grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap:30px;"></div>
+                style="display:grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap:20px;"></div>
 
-            <div id="scouted-teams-section" class="card" style="margin-top: 35px; border-top: 4px solid var(--success-color);">
+            <div id="scouted-teams-section" class="card" style="margin-top: 30px; border-top: 4px solid var(--success-color);">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom: 18px;">
                     <div>
                         <h2 class="sub-title" style="color:var(--success-color); margin-bottom: 4px;">Already Scouted Teams</h2>
@@ -211,7 +211,7 @@
                     <span id="scouted-teams-count" class="status-pill online">0 SCOUTED</span>
                 </div>
                 <div id="scouted-teams-list"
-                    style="display:grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap:20px;"></div>
+                    style="display:grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap:16px;"></div>
             </div>
         </div>
 
@@ -219,11 +219,11 @@
             <h1 class="dynamic-year-form-title">2026 Pit Scouting Form</h1>
             <div class="dashboard-grid">
 
-                <div class="card" style="height: fit-content;">
+                <div class="card pit-photo-card" style="height: fit-content;">
                     <h2 class="sub-title">Robot Photo</h2>
                     <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:10px;">Snap a clear shot of the
                         chassis and mechanisms.</p>
-                    <div class="image-container" id="robot-image-container">
+                    <div class="image-container pit-image-box" id="robot-image-container">
                         <span id="img-placeholder">NO PHOTO SELECTED</span>
                         <img id="robot-photo-preview" class="robot-photo hidden"
                             src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
@@ -231,39 +231,36 @@
                     </div>
                     <input type="file" id="f-photo" accept="image/*" capture="environment"
                         onchange="previewRobotImage(this)" style="display:none;">
-                    <button type="button" onclick="document.getElementById('f-photo').click()" class="submit-btn"
-                        style="width:100%; background:var(--field-bg); margin-bottom:15px; color:var(--text-white); border:1px solid var(--border-grey);">TAKE
+                    <button type="button" onclick="document.getElementById('f-photo').click()" class="submit-btn pit-photo-btn"
+                        style="width:100%; background:var(--field-bg); color:var(--text-white); border:1px solid var(--border-grey);">📷 TAKE
                         PICTURE</button>
                 </div>
 
                 <form class="scout-form" id="scout-form" onsubmit="handleScoutSubmit(event)">
 
-                    <div id="pit-next-team-bar" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding:12px 16px; background:var(--field-bg); border:1px solid var(--border-grey); border-left:5px solid var(--primary-color); border-radius:var(--border-radius-md);">
-                        <div>
+                    <div id="pit-next-team-bar" class="pit-next-team-bar">
+                        <div style="min-width: 0; flex: 1;">
                             <div style="font-size:0.72rem; color:var(--text-muted); font-weight:900; text-transform:uppercase; letter-spacing:1px;">ASSIGNED QUEUE</div>
-                            <div id="pit-next-team-label" style="font-weight:900; color:var(--text-white); font-size:0.95rem;">Checking next team...</div>
+                            <div id="pit-next-team-label" style="font-weight:900; color:var(--text-white); font-size:0.95rem; word-break:break-word;">Checking next team...</div>
                         </div>
-                        <button type="button" id="btn-next-scout-team" onclick="loadNextAssignedTeam()" class="sb-btn" style="border-color:var(--primary-color); color:var(--primary-color); padding:10px 16px;">NEXT TEAM ⏭️</button>
+                        <button type="button" id="btn-next-scout-team" onclick="loadNextAssignedTeam()" class="sb-btn pit-next-btn" style="border-color:var(--primary-color); color:var(--primary-color); padding:10px 16px;">NEXT TEAM ⏭️</button>
                     </div>
 
                     <datalist id="event-team-options"></datalist>
 
                     <div class="form-section-header" style="margin-top: 0;">SECTION 1: THE BASICS</div>
-                    <div style="display:flex; gap:20px;">
-                        <div style="flex:1; display:flex; flex-direction:column; gap:8px;"><label>Team #</label><input
+                    <div class="pit-basics-grid">
+                        <div class="pit-field-col pit-col-team"><label for="f-team">Team #</label><input
                                 type="number" id="f-team" list="event-team-options" oninput="handlePitTeamInput(this.value)" placeholder="e.g. 141" required></div>
-                        <div style="flex:2; display:flex; flex-direction:column; gap:8px;"><label>Robot Name /
-                                Nickname</label><input type="text" id="f-nickname" placeholder="e.g. Wobot"></div>
-                        <div style="flex:2; display:flex; flex-direction:column; gap:8px;"><label>Team
-                                Name</label><input type="text" id="f-teamname" oninput="this.dataset.autofilled='false'" placeholder="e.g. Wobot"></div>
+                        <div class="pit-field-col pit-col-initials"><label for="f-initials">Your Initials</label><input type="text" id="f-initials" placeholder="e.g. CK" required></div>
+                        <div class="pit-field-col pit-col-full"><label for="f-nickname">Robot Name / Nickname</label><input type="text" id="f-nickname" placeholder="e.g. Wobot"></div>
+                        <div class="pit-field-col pit-col-full"><label for="f-teamname">Team Name</label><input type="text" id="f-teamname" oninput="this.dataset.autofilled='false'" placeholder="e.g. Wobot"></div>
                     </div>
-                    <div style="display:flex; flex-direction:column; gap:8px;"><label>Your Initials
-                            (Scouter)</label><input type="text" id="f-initials" placeholder="e.g. CK" required></div>
 
                     <div class="form-section-header">SECTION 2: CHASSIS & INTAKE</div>
-                    <div style="display:flex; gap:20px; flex-wrap:wrap;">
-                        <div style="flex:1; min-width:180px; display:flex; flex-direction:column; gap:8px;">
-                            <label>Drivetrain Type</label>
+                    <div class="pit-two-col">
+                        <div class="pit-field-col">
+                            <label for="f-drive">Drivetrain Type</label>
                             <select id="f-drive">
                                 <option value="Swerve">Swerve Drive</option>
                                 <option value="Tank">Tank</option>
@@ -271,8 +268,8 @@
                                 <option value="Other">Custom / Other</option>
                             </select>
                         </div>
-                        <div style="flex:1; min-width:180px; display:flex; flex-direction:column; gap:8px;">
-                            <label>Drive Motors</label>
+                        <div class="pit-field-col">
+                            <label for="f-motor">Drive Motors</label>
                             <select id="f-motor">
                                 <option value="Kraken X60">Kraken X60 / X44</option>
                                 <option value="Falcon 500">Falcon 500</option>
@@ -283,8 +280,8 @@
                         </div>
                     </div>
 
-                    <div style="display:flex; flex-direction:column; gap:8px;">
-                        <label>Intake Capability</label>
+                    <div class="pit-field-col">
+                        <label for="f-intake">Intake Capability</label>
                         <select id="f-intake">
                             <option value="Floor Sweep">Ground / Floor Intake</option>
                             <option value="Human Player Station">Human Player Station Only</option>
@@ -292,7 +289,7 @@
                         </select>
                     </div>
 
-                    <div class="tag-checkbox-wrapper" style="margin-top: 10px;">
+                    <div class="tag-checkbox-wrapper">
                         <input type="checkbox" id="m-is-Kitbot">
                         <label for="m-is-Kitbot"><strong style="color:var(--text-white);">[Kitbot
                                 Chassis]</strong></label>
@@ -362,11 +359,11 @@
                             placeholder="e.g. Looks super tippy, messy wiring, sketchy bumpers, untested intake..."></textarea>
                     </div>
 
-                    <div style="display:flex; gap:15px; margin-top: 30px;">
-                        <button type="submit" class="submit-btn" id="sub-btn" style="flex: 2;">SUBMIT PIT
+                    <div class="pit-submit-actions">
+                        <button type="submit" class="submit-btn pit-submit-primary" id="sub-btn">SUBMIT PIT
                             REPORT</button>
-                        <button type="button" onclick="saveDraft('pit')" class="submit-btn"
-                            style="flex: 1; background: var(--accent-color); color: black;">SAVE DRAFT</button>
+                        <button type="button" onclick="saveDraft('pit')" class="submit-btn pit-submit-draft"
+                            style="background: var(--accent-color); color: black;">SAVE DRAFT</button>
                     </div>
                 </form>
             </div>
@@ -377,7 +374,7 @@
             <p id="match-eval-subtitle" style="color:var(--text-muted); margin-bottom: 25px; font-weight: 800;">Dynamic
                 match scoring, endgame tracking, driver skill, breakdowns, and strategy notes.</p>
 
-            <div class="scout-form" style="max-width: 850px; padding: 30px;">
+            <div class="scout-form" style="max-width: 850px;">
                 <div style="display:flex; gap:15px; margin-bottom: 20px;">
                     <div style="flex:1;"><label>Match #</label><input type="text" id="m-match" placeholder="e.g. QM12"
                             style="font-size:1.5rem; text-align:center; font-weight:900;" required></div>

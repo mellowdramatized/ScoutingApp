@@ -853,3 +853,167 @@
     flex-direction: column;
     gap: 10px;
 }
+
+/* ==========================================================================
+   PIT SCOUTING RESPONSIVE FORM GRID
+   ========================================================================== */
+.pit-next-team-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--field-bg);
+    border: 1px solid var(--border-grey);
+    border-left: 5px solid var(--primary-color);
+    border-radius: var(--border-radius-md);
+}
+
+.pit-basics-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.pit-col-full {
+    grid-column: 1 / -1;
+}
+
+.pit-two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.pit-field-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.pit-submit-actions {
+    display: flex;
+    gap: 15px;
+    margin-top: 20px;
+}
+
+.pit-submit-primary {
+    flex: 2;
+}
+
+.pit-submit-draft {
+    flex: 1;
+}
+
+@media (max-width: 768px) {
+    .scout-form {
+        padding: 20px 16px;
+        gap: 16px;
+        border-radius: var(--border-radius-md);
+    }
+
+    .scout-form label {
+        font-size: 0.78rem;
+        letter-spacing: 1px;
+        margin-bottom: -2px;
+    }
+
+    .scout-form input[type="text"],
+    .scout-form input[type="number"],
+    .scout-form input[type="email"],
+    .scout-form input[type="password"],
+    .scout-form select,
+    .scout-form textarea {
+        padding: 13px 14px;
+        font-size: 16px;
+        border-radius: 10px;
+    }
+
+    .scout-form select {
+        padding-right: 40px;
+        background-position: right 12px center;
+        background-size: 16px;
+    }
+
+    .form-section-header {
+        font-size: 0.92rem;
+        letter-spacing: 2px;
+        margin-top: 14px;
+        margin-bottom: 4px;
+        padding-bottom: 8px;
+    }
+
+    .pit-photo-card {
+        padding: 16px !important;
+        margin-bottom: 16px !important;
+    }
+
+    .pit-image-box {
+        height: 190px !important;
+        margin-bottom: 12px !important;
+        border-width: 2px !important;
+        border-radius: var(--border-radius-md) !important;
+    }
+
+    .pit-photo-btn {
+        padding: 14px 16px !important;
+        font-size: 0.85rem !important;
+        letter-spacing: 1.5px !important;
+    }
+
+    .pit-two-col,
+    .dyn-pit-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .tag-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .tag-checkbox-wrapper {
+        padding: 12px;
+        gap: 10px;
+    }
+
+    .tag-checkbox-wrapper label {
+        font-size: 0.85rem;
+        line-height: 1.35;
+    }
+
+    .pit-next-team-bar {
+        padding: 12px;
+        gap: 10px;
+    }
+
+    .pit-next-btn {
+        width: 100%;
+        text-align: center;
+    }
+
+    .pit-submit-actions {
+        flex-direction: column;
+        gap: 10px;
+        margin-top: 12px;
+    }
+
+    .submit-btn,
+    .owner-btn {
+        padding: 16px 18px;
+        font-size: 0.9rem;
+        letter-spacing: 1.5px;
+    }
+}
+
+@media (max-width: 480px) {
+    .pit-basics-grid {
+        gap: 12px;
+    }
+
+    .scout-form {
+        padding: 16px 12px;
+    }
+}
