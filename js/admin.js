@@ -849,6 +849,14 @@ export async function manualAssign() {
                 message: reason || `Please rescout Team ${teamNum} (retake photo / verify specs).`,
                 priority: 'urgent'
             });
+        } else {
+            await invokeBackgroundPush({
+                recipientEmail: targetScouter,
+                title: '📋 New Pit Assignment',
+                body: `Team ${teamNum} was assigned to you.`,
+                urgent: false,
+                tag: `wobot-assign-${teamNum}`
+            });
         }
 
         showToast(isRescout
@@ -953,6 +961,30 @@ export function toggleAdminMessageFields() {
     }
 }
 
+export async function invokeBackgroundPush({ recipientEmail = null, title, body, urgent = false, tag = 'wobot-alert' }) {
+    try {
+        const { data, error } = await sbClient.functions.invoke('send-push', {
+            body: {
+                recipient_email: (!recipientEmail || recipientEmail === '__ALL__') ? null : recipientEmail,
+                event_key: State.activeEventKey,
+                title,
+                body,
+                urgent: Boolean(urgent),
+                tag,
+                url: `${window.location.origin}${window.location.pathname}`
+            }
+        });
+        if (error) {
+            console.info('[WebPush] Edge function skipped or not deployed:', error.message);
+            return { sent: 0, error };
+        }
+        return data || { sent: 0 };
+    } catch (e) {
+        console.info('[WebPush] Edge function invoke failed:', e);
+        return { sent: 0, error: e };
+    }
+}
+
 export async function dispatchMessageRecord({ recipientEmail, msgType = 'message', teamNumber = null, message, priority = 'normal' }) {
     const senderEmail = State.currentUser || 'admin@wobot';
     const senderName = senderEmail.split('@')[0].replace(/_/g, ' ').toUpperCase();
@@ -974,7 +1006,23 @@ export async function dispatchMessageRecord({ recipientEmail, msgType = 'message
     if (error) throw error;
 
     broadcastRealtimeMessage('admin_message', record);
-    return record;
+
+    const isUrgent = record.priority === 'urgent' || record.msg_type !== 'message';
+    const pushTitle = record.msg_type === 'urgent_scout'
+        ? `🔄 URGENT SCOUT: Team ${record.team_number || ''}`
+        : (record.msg_type === 'urgent_runner'
+            ? '🚨 URGENT RUNNER TASK'
+            : (record.recipient_email ? `📩 Direct Message (${senderName})` : `📢 WOBOT Broadcast (${senderName})`));
+
+    const pushResult = await invokeBackgroundPush({
+        recipientEmail: record.recipient_email,
+        title: pushTitle,
+        body: record.message,
+        urgent: isUrgent,
+        tag: `wobot-msg-${record.id}`
+    });
+
+    return { record, pushResult };
 }
 
 export async function sendAdminMessage() {
@@ -1006,7 +1054,7 @@ export async function sendAdminMessage() {
 
     try {
         const finalPriority = (msgType === 'urgent_runner' || msgType === 'urgent_scout') ? 'urgent' : priority;
-        await dispatchMessageRecord({
+        const { pushResult } = await dispatchMessageRecord({
             recipientEmail: recipient,
             msgType,
             teamNumber: msgType === 'urgent_scout' ? teamNumber : null,
@@ -1029,7 +1077,8 @@ export async function sendAdminMessage() {
         const teamEl = document.getElementById('admin-msg-team');
         if (teamEl) teamEl.value = '';
 
-        showToast(recipient === '__ALL__' ? 'Alert sent to everyone!' : `Alert sent to ${recipient.split('@')[0]}!`);
+        const pushSuffix = pushResult?.sent > 0 ? ` (${pushResult.sent} mobile push sent)` : '';
+        showToast((recipient === '__ALL__' ? 'Alert sent to everyone!' : `Alert sent to ${recipient.split('@')[0]}!`) + pushSuffix);
         await loadAdminSentMessages();
         await refreshApplicationData();
     } catch (err) {

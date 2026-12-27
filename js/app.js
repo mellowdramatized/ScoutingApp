@@ -1,4 +1,4 @@
-import { APP_CONFIG, DEFAULT_SEASON_CONFIG, escapeHtml, getCachedSeasonConfig, loadSeasonConfig, calculateMatchPointsFromConfig } from './config.js';
+import { APP_CONFIG, DEFAULT_SEASON_CONFIG, escapeHtml, getCachedSeasonConfig, loadSeasonConfig, calculateMatchPointsFromConfig, urlBase64ToUint8Array } from './config.js';
 import { State } from './state.js';
 import { sbClient, apiFetchStatbotics, apiFetchTBA, getNexusPitLayout, startTelemetrySession } from './api.js';
 import { applyTeamBranding, showToast, toggleTheme, togglePasswordVisibility, switchView, switchDetailTab } from './ui.js';
@@ -930,7 +930,113 @@ function playUrgentChime() {
     } catch (e) { }
 }
 
-export function updateAlertsPermissionUI() {
+let swRegistrationPromise = null;
+
+export async function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return null;
+    if (!swRegistrationPromise) {
+        swRegistrationPromise = navigator.serviceWorker
+            .register('./sw.js', { scope: './' })
+            .catch((err) => {
+                console.warn('[PWA] Service Worker registration skipped:', err);
+                return null;
+            });
+    }
+    return swRegistrationPromise;
+}
+
+export async function resolveVapidPublicKey() {
+    const cfgKey = String(APP_CONFIG.vapidPublicKey || '').trim();
+    if (cfgKey && !cfgKey.startsWith('PASTE_')) return cfgKey;
+
+    try {
+        const { data } = await sbClient
+            .from('api_keys')
+            .select('key_value')
+            .eq('name', 'vapid_public_key')
+            .maybeSingle();
+        if (data?.key_value && !String(data.key_value).startsWith('PASTE_')) {
+            return String(data.key_value).trim();
+        }
+    } catch (e) { }
+    return '';
+}
+
+export async function subscribeDeviceToWebPush() {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+        return { subscribed: false, reason: 'push_unsupported' };
+    }
+    if (Notification.permission !== 'granted') {
+        return { subscribed: false, reason: 'permission_not_granted' };
+    }
+
+    try {
+        const reg = (await registerServiceWorker()) || (await navigator.serviceWorker.ready);
+        if (!reg || !reg.pushManager) {
+            return { subscribed: false, reason: 'no_sw_registration' };
+        }
+
+        const vapidPublicKey = await resolveVapidPublicKey();
+        if (!vapidPublicKey) {
+            return { subscribed: false, reason: 'missing_vapid_key' };
+        }
+
+        let subscription = await reg.pushManager.getSubscription();
+        if (!subscription) {
+            try {
+                subscription = await reg.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlBase64ToUint8Array(vapidPublicKey)
+                });
+            } catch (subErr) {
+                // Handle rotated VAPID key by unsubscribing old key and re-subscribing
+                const oldSub = await reg.pushManager.getSubscription();
+                if (oldSub) {
+                    await oldSub.unsubscribe();
+                    subscription = await reg.pushManager.subscribe({
+                        userVisibleOnly: true,
+                        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey)
+                    });
+                } else {
+                    throw subErr;
+                }
+            }
+        }
+
+        const subJson = subscription.toJSON();
+        if (!subJson?.endpoint || !subJson?.keys?.p256dh || !subJson?.keys?.auth) {
+            return { subscribed: false, reason: 'invalid_subscription_keys' };
+        }
+
+        const { data: { session } } = await sbClient.auth.getSession();
+        if (!session?.user?.id) {
+            return { subscribed: false, reason: 'no_authenticated_session' };
+        }
+
+        const { error } = await sbClient.from('push_subscriptions').upsert({
+            user_id: session.user.id,
+            email: State.currentUser || session.user.email || `${session.user.id.slice(0, 6)}@guest.wobot`,
+            event_key: State.activeEventKey && State.activeEventKey !== 'Pending...' ? State.activeEventKey : null,
+            endpoint: subJson.endpoint,
+            p256dh: subJson.keys.p256dh,
+            auth: subJson.keys.auth,
+            user_agent: navigator.userAgent.slice(0, 180),
+            updated_at: new Date().toISOString()
+        }, { onConflict: 'endpoint' });
+
+        if (error) {
+            console.warn('[WebPush] Could not save push subscription:', error.message);
+            return { subscribed: false, reason: error.message };
+        }
+
+        return { subscribed: true };
+    } catch (err) {
+        console.warn('[WebPush] Subscription failed:', err);
+        return { subscribed: false, reason: err.message };
+    }
+}
+
+export async function updateAlertsPermissionUI() {
     const btn = document.getElementById('alerts-perm-btn');
     if (!btn) return;
     if (!('Notification' in window)) {
@@ -939,7 +1045,16 @@ export function updateAlertsPermissionUI() {
         return;
     }
     if (Notification.permission === 'granted') {
-        btn.innerText = '🔔 ALERTS ON';
+        let hasPushSub = false;
+        try {
+            if ('serviceWorker' in navigator && 'PushManager' in window) {
+                const reg = await navigator.serviceWorker.getRegistration('./');
+                if (reg?.pushManager) {
+                    hasPushSub = Boolean(await reg.pushManager.getSubscription());
+                }
+            }
+        } catch (e) { }
+        btn.innerText = hasPushSub ? '🔔 PUSH ON' : '🔔 ALERTS ON';
         btn.style.borderColor = 'var(--success-color)';
         btn.style.color = 'var(--success-color)';
     } else if (Notification.permission === 'denied') {
@@ -960,16 +1075,35 @@ export async function requestMobileNotificationPermission() {
 
     try {
         const result = await Notification.requestPermission();
-        updateAlertsPermissionUI();
         if (result === 'granted') {
             if ('vibrate' in navigator) navigator.vibrate([120, 60, 120]);
             playUrgentChime();
-            new Notification('WOBOT Scouting Alerts Enabled', {
-                body: 'You will receive alerts for urgent tasks, rescouts, and admin broadcasts.',
-                tag: 'wobot-alerts-test'
-            });
-            showToast('Mobile notifications enabled!');
+
+            const pushRes = await subscribeDeviceToWebPush();
+            await updateAlertsPermissionUI();
+
+            const title = 'WOBOT Scouting Alerts Enabled';
+            const body = pushRes.subscribed
+                ? 'Background push notifications are active on this device!'
+                : 'Alerts enabled while app is open (configure VAPID key for background push).';
+
+            const reg = await registerServiceWorker();
+            if (reg && typeof reg.showNotification === 'function') {
+                await reg.showNotification(title, {
+                    body,
+                    icon: './icons/icon-192.png',
+                    badge: './icons/icon-192.png',
+                    tag: 'wobot-alerts-test'
+                });
+            } else {
+                new Notification(title, { body, tag: 'wobot-alerts-test' });
+            }
+
+            showToast(pushRes.subscribed
+                ? 'Background push alerts enabled!'
+                : 'Foreground alerts enabled!');
         } else {
+            await updateAlertsPermissionUI();
             showToast('Notification permission was not granted.');
         }
     } catch (err) {
@@ -977,7 +1111,7 @@ export async function requestMobileNotificationPermission() {
     }
 }
 
-export function triggerMobileAlertNotification(title, body, { urgent = false, tag = '' } = {}) {
+export async function triggerMobileAlertNotification(title, body, { urgent = false, tag = '' } = {}) {
     try {
         if ('vibrate' in navigator) {
             navigator.vibrate(urgent ? [250, 100, 250, 100, 250] : [90, 40, 90]);
@@ -988,11 +1122,19 @@ export function triggerMobileAlertNotification(title, body, { urgent = false, ta
 
     try {
         if ('Notification' in window && Notification.permission === 'granted') {
-            new Notification(title, {
+            const opts = {
                 body,
+                icon: './icons/icon-192.png',
+                badge: './icons/icon-192.png',
                 tag: tag || undefined,
                 renotify: Boolean(urgent)
-            });
+            };
+            const reg = await registerServiceWorker();
+            if (reg && typeof reg.showNotification === 'function') {
+                await reg.showNotification(title, opts);
+            } else {
+                new Notification(title, opts);
+            }
         }
     } catch (e) { }
 }
@@ -1250,7 +1392,13 @@ export function renderUrgentTasksBox() {
 }
 
 export function initPermissionsUI() {
-    updateAlertsPermissionUI();
+    registerServiceWorker().then(() => {
+        if ('Notification' in window && Notification.permission === 'granted') {
+            subscribeDeviceToWebPush().then(() => updateAlertsPermissionUI());
+        } else {
+            updateAlertsPermissionUI();
+        }
+    });
 
     if (['strategist', 'drive_coach', 'admin', 'owner'].includes(State.currentUserRole)) {
         document.getElementById('btn-roster')?.classList.remove('hidden');
@@ -1868,6 +2016,8 @@ window.dismissBroadcastMessage = dismissBroadcastMessage;
 window.completeUrgentTask = completeUrgentTask;
 window.requestMobileNotificationPermission = requestMobileNotificationPermission;
 window.updateAlertsPermissionUI = updateAlertsPermissionUI;
+window.subscribeDeviceToWebPush = subscribeDeviceToWebPush;
+window.registerServiceWorker = registerServiceWorker;
 window.loadUserAdminTable = loadUserAdminTable;
 window.assignAllToScouter = assignAllToScouter;
 window.setGlobalEvent = setGlobalEvent;
@@ -1906,6 +2056,7 @@ window.initRadialMenu = initRadialMenu;
 window.openTempScouterQRModal = openTempScouterQRModal;
 
 initSeasonConfigFromCache();
+registerServiceWorker();
 if (localStorage.getItem('wobot_theme') === 'light') toggleTheme();
 loadCachesFromStorage();
 setInterval(checkConnection, 7000);

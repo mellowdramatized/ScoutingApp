@@ -11,7 +11,8 @@ export const APP_CONFIG = {
             supabaseAnonKey: 'sb_publishable_h6UZTcvyYUhJ6x4OeNwk8Q_ML3lPmRw',
             ownerEmailLock: "carmelokyles@gmail.com",
             defaultEventYear: "2026",
-            teamSignupCode: "wobot2026"
+            teamSignupCode: "wobot2026",
+            vapidPublicKey: ""
         };
 
 export const STRATEGIC_TAGS = [
@@ -55,6 +56,17 @@ export const DEFAULT_SEASON_CONFIG = {
         { id: "scoring_method", label: "Scoring Method", type: "text", placeholder: "e.g., Shooter, Dumper" }
     ]
 };
+
+export function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+        outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+}
 
 export function escapeHtml(str) {
     if (str === undefined || str === null) return '';

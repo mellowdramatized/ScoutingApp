@@ -356,6 +356,13 @@ export async function handleAuth() {
 export async function handleLogout() {
     showToast("Logging out and clearing local cache...");
     try {
+        if ('serviceWorker' in navigator && 'PushManager' in window) {
+            const reg = await navigator.serviceWorker.getRegistration('./');
+            const sub = await reg?.pushManager?.getSubscription();
+            if (sub?.endpoint) {
+                await sbClient.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
+            }
+        }
         if (State.currentUserId) {
             await sbClient.from('profiles').update({ checked_in: false }).eq('id', State.currentUserId);
         }
