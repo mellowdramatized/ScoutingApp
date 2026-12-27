@@ -1,10 +1,52 @@
 import { State } from './state.js';
 
+function getQueuedPitTeamsSet() {
+    try {
+        const queue = JSON.parse(localStorage.getItem('wobot_offline_queue') || '[]');
+        return new Set(
+            queue
+                .filter(q => q && q.payload_type === 'pit' && !q.is_draft && (!q.event_key || q.event_key === State.activeEventKey))
+                .map(q => parseInt(q.team_number, 10))
+                .filter(n => !isNaN(n))
+        );
+    } catch (e) {
+        return new Set();
+    }
+}
+
 export function renderPitMap() {
     const container = document.getElementById('pit-map-container');
     if (!container) return;
 
     container.innerHTML = '';
+    const queuedPitTeams = getQueuedPitTeamsSet();
+    const isTeamDone = (teamNum) => {
+        const num = parseInt(teamNum, 10);
+        return State.globalDataCache.some(d => parseInt(d.team_number, 10) === num && d.id) || queuedPitTeams.has(num);
+    };
+
+    const lastUpdatedStr = State.lastDataRefreshAt
+        ? new Date(State.lastDataRefreshAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        : 'Pending';
+
+    const teams = Array.isArray(State.globalDataCache)
+        ? [...State.globalDataCache].sort((a, b) => a.team_number - b.team_number)
+        : [];
+    const scoutedCount = teams.filter(t => isTeamDone(t.team_number)).length;
+
+    const syncModeLabel = ['admin', 'owner'].includes(State.currentUserRole)
+        ? 'Auto-syncs every 60s'
+        : 'Syncs on open';
+
+    const topBar = document.createElement('div');
+    topBar.style.cssText = 'display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; padding:10px 14px; background:var(--field-bg); border:1px solid var(--border-grey); border-radius:8px;';
+    topBar.innerHTML = `
+        <div style="font-size:0.85rem; color:var(--text-muted); font-weight:800;">
+            <strong style="color:var(--success-color);">${scoutedCount} / ${teams.length}</strong> Scouted • ${syncModeLabel} (Last: <strong style="color:var(--text-white);">${lastUpdatedStr}</strong>)
+        </div>
+        <button type="button" class="sb-btn" onclick="refreshApplicationData()" style="border-color:var(--accent-color); color:var(--accent-color);">↻ REFRESH NOW</button>
+    `;
+    container.appendChild(topBar);
 
     // Fallback: When Nexus has no vector pit map (404), render an interactive Pit Status Grid
     if (!State.currentPitMap || !State.currentPitMap.pits) {
@@ -15,18 +57,17 @@ export function renderPitMap() {
         container.style.border = 'none';
         container.style.overflow = 'visible';
 
-        const teams = Array.isArray(State.globalDataCache)
-            ? [...State.globalDataCache].sort((a, b) => a.team_number - b.team_number)
-            : [];
-
         if (teams.length === 0) {
-            container.innerHTML = '<div style="color:var(--text-muted); font-weight:bold; padding:20px;">No pit map or event roster data available for this event yet.</div>';
+            const emptyMsg = document.createElement('div');
+            emptyMsg.style.cssText = 'color:var(--text-muted); font-weight:bold; padding:20px;';
+            emptyMsg.innerText = 'No pit map or event roster data available for this event yet.';
+            container.appendChild(emptyMsg);
             return;
         }
 
         const banner = document.createElement('div');
         banner.style.cssText = 'color:var(--text-muted); font-size:0.85rem; font-weight:bold; margin-bottom:12px; padding:10px 14px; border:1px dashed var(--border-grey); border-radius:8px;';
-        banner.innerText = `No FRC Nexus layout published for ${(State.activeEventKey || '').toUpperCase()} — showing interactive Pit Status Grid (${teams.filter(t => t.id).length}/${teams.length} scouted).`;
+        banner.innerText = `No FRC Nexus layout published for ${(State.activeEventKey || '').toUpperCase()} — showing interactive Pit Status Grid (${scoutedCount}/${teams.length} scouted).`;
         container.appendChild(banner);
 
         const grid = document.createElement('div');
@@ -34,7 +75,9 @@ export function renderPitMap() {
 
         teams.forEach(teamData => {
             const teamNum = teamData.team_number;
-            const isScouted = Boolean(teamData.id);
+            const isCloudScouted = Boolean(teamData.id);
+            const isQueued = !isCloudScouted && queuedPitTeams.has(parseInt(teamNum, 10));
+            const isScouted = isCloudScouted || isQueued;
 
             const tile = document.createElement('div');
             tile.style.cssText = `
@@ -49,17 +92,21 @@ export function renderPitMap() {
                 color:#fff;
                 cursor:pointer;
                 text-align:center;
-                background-color:${isScouted ? 'var(--success-color)' : 'var(--danger-color)'};
+                background-color:${isCloudScouted ? 'var(--success-color)' : (isQueued ? 'var(--accent-color)' : 'var(--danger-color)')};
             `;
             tile.innerHTML = `
                 <span style="font-size:1.1rem;">${teamNum}</span>
                 <span style="font-size:0.65rem; opacity:0.9; margin-top:4px; text-transform:uppercase;">
-                    ${isScouted ? 'Scouted' : 'Pending'}
+                    ${isCloudScouted ? 'Scouted' : (isQueued ? 'Queued' : 'Pending')}
                 </span>
             `;
             tile.onclick = () => {
-                if (isScouted) window.launchDrillDownProfile(teamData);
-                else window.launchScoutingSession(teamNum);
+                if (isCloudScouted) {
+                    State.returnViewOverride = 'view-pitmap';
+                    window.launchDrillDownProfile(teamData);
+                } else if (!isQueued) {
+                    window.launchScoutingSession(teamNum);
+                }
             };
 
             grid.appendChild(tile);
@@ -72,13 +119,14 @@ export function renderPitMap() {
     const mapData = State.currentPitMap;
     const mapSize = mapData.size;
 
-    container.style.position = 'relative';
-    container.style.width = '100%';
-    container.style.aspectRatio = `${mapSize.x} / ${mapSize.y}`;
-    container.style.backgroundColor = 'var(--field-bg)';
-    container.style.border = '2px solid var(--border-grey)';
-    container.style.borderRadius = '8px';
-    container.style.overflow = 'hidden';
+    const mapWrapper = document.createElement('div');
+    mapWrapper.style.position = 'relative';
+    mapWrapper.style.width = '100%';
+    mapWrapper.style.aspectRatio = `${mapSize.x} / ${mapSize.y}`;
+    mapWrapper.style.backgroundColor = 'var(--field-bg)';
+    mapWrapper.style.border = '2px solid var(--border-grey)';
+    mapWrapper.style.borderRadius = '8px';
+    mapWrapper.style.overflow = 'hidden';
 
     if (mapData.areas) {
         Object.keys(mapData.areas).forEach(areaId => {
@@ -112,7 +160,7 @@ export function renderPitMap() {
                 div.style.transform = `rotate(${area.angle}deg)`;
             }
 
-            container.appendChild(div);
+            mapWrapper.appendChild(div);
         });
     }
 
@@ -120,10 +168,8 @@ export function renderPitMap() {
         const pit = mapData.pits[pitId];
         const teamNum = pit.team ? parseInt(pit.team, 10) : null;
 
-        let isScouted = false;
-        if (teamNum) {
-            isScouted = State.globalDataCache.some(d => d.team_number === teamNum && d.id);
-        }
+        const isCloudScouted = teamNum ? State.globalDataCache.some(d => parseInt(d.team_number, 10) === teamNum && d.id) : false;
+        const isQueued = teamNum ? (!isCloudScouted && queuedPitTeams.has(teamNum)) : false;
 
         const div = document.createElement('div');
         div.style.position = 'absolute';
@@ -149,13 +195,17 @@ export function renderPitMap() {
         div.style.fontSize = '0.75rem';
 
         if (teamNum) {
-            div.style.backgroundColor = isScouted ? 'var(--success-color)' : 'var(--danger-color)';
+            div.style.backgroundColor = isCloudScouted ? 'var(--success-color)' : (isQueued ? 'var(--accent-color)' : 'var(--danger-color)');
             div.innerText = teamNum;
             div.style.cursor = 'pointer';
             div.onclick = () => {
-                const teamData = State.globalDataCache.find(d => d.team_number === teamNum);
-                if (teamData && teamData.id) window.launchDrillDownProfile(teamData);
-                else window.launchScoutingSession(teamNum);
+                const teamData = State.globalDataCache.find(d => parseInt(d.team_number, 10) === teamNum);
+                if (teamData && teamData.id) {
+                    State.returnViewOverride = 'view-pitmap';
+                    window.launchDrillDownProfile(teamData);
+                } else if (!isQueued) {
+                    window.launchScoutingSession(teamNum);
+                }
             };
         } else {
             div.style.backgroundColor = 'var(--bg-black)';
@@ -165,6 +215,8 @@ export function renderPitMap() {
             div.style.transform = `rotate(${pit.angle}deg)`;
         }
 
-        container.appendChild(div);
+        mapWrapper.appendChild(div);
     });
+
+    container.appendChild(mapWrapper);
 }

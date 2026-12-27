@@ -6,7 +6,7 @@ import { renderMasterRoster } from './roster.js';
 import { loadTeamSchedule } from './schedule.js';
 import { loadUserAdminTable, initSeasonBuilder, renderAdminScouterPool } from './admin.js';
 import { renderDynamicMatchForm, renderDynamicPitFields } from './forms.js';
-import { updateNextTeamBanner, populateEventTeamDatalist } from './app.js';
+import { updateNextTeamBanner, populateEventTeamDatalist, refreshApplicationData } from './app.js';
 
 export function applyTeamBranding() {
     const cfg = State.seasonConfig || DEFAULT_SEASON_CONFIG;
@@ -116,7 +116,12 @@ export function switchView(targetId) {
     }
     if (targetId === 'view-roster') setTimeout(() => { renderMasterRoster(); }, 50);
     if (targetId === 'view-compare') setTimeout(() => { renderCompareSidebar(); }, 50);
-    if (targetId === 'view-pitmap' && window.renderPitMap) setTimeout(() => { window.renderPitMap(); }, 50);
+    if (targetId === 'view-pitmap' && window.renderPitMap) {
+        setTimeout(() => { window.renderPitMap(); }, 50);
+        if (State.isOnline && State.activeEventKey && State.activeEventKey !== 'Pending...') {
+            refreshApplicationData({ minIntervalMs: 10000 });
+        }
+    }
 
     if (targetId === 'view-schedule') {
         const container = document.getElementById('schedule-container');

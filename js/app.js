@@ -37,52 +37,71 @@ const loadPickListsFromStorage =
     DraftModule.loadPickListsToStorage ||
     (() => { });
 
-export async function refreshApplicationData() {
-    setSyncState(true);
-    try {
-        await ensureEventRosterCached();
-        State.currentPitMap = await getNexusPitLayout(State.activeEventKey);
+let activeRefreshPromise = null;
+let lastRefreshTimestamp = 0;
 
-        const cfg = State.seasonConfig || DEFAULT_SEASON_CONFIG;
-        const activeSeason = parseInt(cfg.season, 10) || parseInt(APP_CONFIG.defaultEventYear, 10) || 2026;
+export async function refreshApplicationData(options = {}) {
+    const { minIntervalMs = 0, silent = false } = options;
+    if (minIntervalMs > 0 && (Date.now() - lastRefreshTimestamp) < minIntervalMs) {
+        return activeRefreshPromise || undefined;
+    }
+    if (activeRefreshPromise) return activeRefreshPromise;
 
-        const [pitRes, matchRes] = await Promise.all([
-            sbClient.from('pit_scouting').select('*').eq('season', activeSeason).eq('event_key', State.activeEventKey),
-            sbClient.from('match_scouting').select('*').eq('season', activeSeason).eq('event_key', State.activeEventKey)
-        ]);
+    activeRefreshPromise = (async () => {
+        if (!silent) setSyncState(true);
+        try {
+            await ensureEventRosterCached();
+            State.currentPitMap = await getNexusPitLayout(State.activeEventKey);
 
-        const pitData = pitRes.data || [];
-        State.wobotMatchData = matchRes.data || [];
+            const cfg = State.seasonConfig || DEFAULT_SEASON_CONFIG;
+            const activeSeason = parseInt(cfg.season, 10) || parseInt(APP_CONFIG.defaultEventYear, 10) || 2026;
 
-        const pitDict = {};
-        pitData.forEach(p => {
-            const num = parseInt(p.team_number, 10);
-            if (isNaN(num)) return;
-            const existing = pitDict[num];
-            if (!existing || !existing.created_at || (p.created_at && p.created_at >= existing.created_at)) {
-                pitDict[num] = p;
-            }
-        });
+            const [pitRes, matchRes] = await Promise.all([
+                sbClient.from('pit_scouting').select('*').eq('season', activeSeason).eq('event_key', State.activeEventKey),
+                sbClient.from('match_scouting').select('*').eq('season', activeSeason).eq('event_key', State.activeEventKey)
+            ]);
 
-        const tbaMap = JSON.parse(localStorage.getItem('tbaCache') || '{}');
-        const seasonEpaCache = JSON.parse(localStorage.getItem('statbotics_season_cache') || '{}');
+            const pitData = pitRes.data || [];
+            State.wobotMatchData = matchRes.data || [];
 
-        State.globalDataCache = [];
+            const pitDict = {};
+            pitData.forEach(p => {
+                const num = parseInt(p.team_number, 10);
+                if (isNaN(num)) return;
+                const existing = pitDict[num];
+                if (!existing || !existing.created_at || (p.created_at && p.created_at >= existing.created_at)) {
+                    pitDict[num] = p;
+                }
+            });
 
-        // Combine all known team numbers from Statbotics/TBA cache, pit scouting, and match scouting
-        const allTeamNumbers = new Set();
-        Object.keys(State.statboticsCache || {}).forEach(k => {
-            const num = parseInt(k, 10);
-            if (!isNaN(num)) allTeamNumbers.add(num);
-        });
-        Object.keys(pitDict).forEach(k => {
-            const num = parseInt(k, 10);
-            if (!isNaN(num)) allTeamNumbers.add(num);
-        });
-        State.wobotMatchData.forEach(m => {
-            const num = parseInt(m.team_number, 10);
-            if (!isNaN(num)) allTeamNumbers.add(num);
-        });
+            const tbaMap = JSON.parse(localStorage.getItem('tbaCache') || '{}');
+            const cachedEventTeams = JSON.parse(localStorage.getItem('cachedEventTeams') || '[]');
+            const seasonEpaCache = JSON.parse(localStorage.getItem('statbotics_season_cache') || '{}');
+
+            State.globalDataCache = [];
+
+            // Combine all known team numbers from Statbotics/TBA cache, pit scouting, and match scouting
+            const allTeamNumbers = new Set();
+            (Array.isArray(cachedEventTeams) ? cachedEventTeams : []).forEach(k => {
+                const num = parseInt(k, 10);
+                if (!isNaN(num)) allTeamNumbers.add(num);
+            });
+            Object.keys(tbaMap || {}).forEach(k => {
+                const num = parseInt(k, 10);
+                if (!isNaN(num)) allTeamNumbers.add(num);
+            });
+            Object.keys(State.statboticsCache || {}).forEach(k => {
+                const num = parseInt(k, 10);
+                if (!isNaN(num)) allTeamNumbers.add(num);
+            });
+            Object.keys(pitDict).forEach(k => {
+                const num = parseInt(k, 10);
+                if (!isNaN(num)) allTeamNumbers.add(num);
+            });
+            State.wobotMatchData.forEach(m => {
+                const num = parseInt(m.team_number, 10);
+                if (!isNaN(num)) allTeamNumbers.add(num);
+            });
 
         const sortedTeams = [...allTeamNumbers].sort((a, b) => a - b);
 
@@ -232,12 +251,18 @@ export async function refreshApplicationData() {
         if (!document.getElementById('view-pitmap').classList.contains('hidden')) {
             renderPitMap();
         }
+        lastRefreshTimestamp = Date.now();
+        State.lastDataRefreshAt = lastRefreshTimestamp;
 
-    } catch (err) {
-        console.warn(err);
-    } finally {
-        setSyncState(false);
-    }
+        } catch (err) {
+            console.warn(err);
+        } finally {
+            if (!silent) setSyncState(false);
+            activeRefreshPromise = null;
+        }
+    })();
+
+    return activeRefreshPromise;
 }
 
 function getOfflineQueuedPitReports() {
@@ -1449,6 +1474,18 @@ initSeasonConfigFromCache();
 if (localStorage.getItem('wobot_theme') === 'light') toggleTheme();
 loadCachesFromStorage();
 setInterval(checkConnection, 7000);
+setInterval(() => {
+    if (
+        State.currentUser &&
+        ['admin', 'owner'].includes(State.currentUserRole) &&
+        State.isOnline &&
+        State.activeEventKey &&
+        State.activeEventKey !== 'Pending...' &&
+        document.visibilityState !== 'hidden'
+    ) {
+        refreshApplicationData({ minIntervalMs: 55000, silent: true });
+    }
+}, 60000);
 
 checkPartnerMode().then((isPartnerOrTempScout) => {
     if (!isPartnerOrTempScout) {
