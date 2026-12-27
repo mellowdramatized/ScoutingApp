@@ -187,6 +187,15 @@ export function saveStrategistNote() {
     showToast("Strategist override saved.");
 }
 
+export function rescoutCurrentProfileTeam() {
+    if (!State.activeProfileTeam) return;
+    const pendingRescout = State.pendingRescoutTeams?.[parseInt(State.activeProfileTeam, 10)];
+    window.launchScoutingSession(State.activeProfileTeam, {
+        isRescout: true,
+        reason: pendingRescout?.reason || 'Rescout initiated from Team Profile'
+    });
+}
+
 export async function launchDrillDownProfile(teamData) {
     if (!teamData) return;
     const cfg = getActiveConfig();
@@ -205,6 +214,15 @@ export async function launchDrillDownProfile(teamData) {
     switchView('view-detail');
     switchDetailTab('overview');
     document.getElementById('detail-team-name').innerText = `TEAM ${teamData.team_number}: ${teamData.team_nickname ? teamData.team_nickname.toUpperCase() : 'UNKNOWN'}`;
+
+    const assignRescoutBtn = document.getElementById('btn-detail-assign-rescout');
+    if (assignRescoutBtn) {
+        if (['strategist', 'drive_coach', 'admin', 'owner'].includes(State.currentUserRole)) {
+            assignRescoutBtn.classList.remove('hidden');
+        } else {
+            assignRescoutBtn.classList.add('hidden');
+        }
+    }
 
     const mediaBox = document.getElementById('detail-image-box');
     mediaBox.innerHTML = teamData.image_url ? `<img src="${teamData.image_url}" class="robot-photo" alt="Robot Photo">` : `<div id="img-placeholder">NO PHOTO AVAILABLE</div>`;
@@ -257,7 +275,13 @@ export async function launchDrillDownProfile(teamData) {
         </div>
     ` : '';
 
+    const rescoutInfo = State.pendingRescoutTeams?.[parseInt(teamData.team_number, 10)];
+    const rescoutBannerHTML = rescoutInfo
+        ? `<div class="pit-rescout-notice" style="margin-bottom:14px;">🔄 RESCOUT FLAGGED${rescoutInfo.reason ? ': ' + escapeHtml(rescoutInfo.reason) : ''}</div>`
+        : '';
+
     document.getElementById('pit-stats-content').innerHTML = `
+        ${rescoutBannerHTML}
         <div style="margin-bottom: 15px;">${pillsHTML}</div>
         <div style="border-bottom:1px solid var(--border-grey); padding-bottom:10px; margin-bottom:10px;">DRIVETRAIN: ${escapeHtml(teamData.drivetrain || 'N/A')} (${escapeHtml(teamData.drive_motor || 'N/A')})</div>
         <div style="border-bottom:1px solid var(--border-grey); padding-bottom:10px; margin-bottom:10px;">INTAKE: ${escapeHtml(teamData.intake_loc || 'N/A')}</div>

@@ -1017,3 +1017,119 @@
         padding: 16px 12px;
     }
 }
+
+/* ==========================================================================
+   ADMIN BROADCAST ALERTS, URGENT TASKS & RESCOUT BADGES
+   ========================================================================== */
+#admin-broadcast-banner {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 24px;
+}
+
+.broadcast-alert {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 14px 18px;
+    border-radius: var(--border-radius-md);
+    background: var(--card-grey);
+    border: 1px solid var(--border-light);
+    border-left: 6px solid var(--accent-color);
+    box-shadow: var(--shadow-float);
+}
+
+.broadcast-alert.urgent {
+    border-color: var(--danger-color);
+    border-left-width: 8px;
+    background: rgba(220, 53, 69, 0.14);
+}
+
+.broadcast-alert.direct {
+    border-left-color: var(--admin-color);
+}
+
+.broadcast-meta {
+    font-size: 0.72rem;
+    font-weight: 900;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--accent-color);
+    margin-bottom: 4px;
+}
+
+.broadcast-alert.urgent .broadcast-meta {
+    color: #ff6b6b;
+}
+
+.broadcast-text {
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: var(--text-white);
+    line-height: 1.4;
+    word-break: break-word;
+}
+
+.broadcast-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.rescout-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 0.68rem;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    background: rgba(243, 156, 18, 0.2);
+    color: var(--accent-color);
+    border: 1px solid var(--accent-color);
+}
+
+.pit-rescout-notice {
+    padding: 12px 16px;
+    border-radius: var(--border-radius-md);
+    background: rgba(243, 156, 18, 0.14);
+    border: 1px solid var(--accent-color);
+    border-left: 6px solid var(--accent-color);
+    color: var(--text-white);
+    font-size: 0.9rem;
+    font-weight: 800;
+}
+
+.urgent-tasks-box {
+    margin-bottom: 24px;
+    border: 2px solid var(--danger-color);
+    background: rgba(220, 53, 69, 0.08);
+}
+
+.detail-header-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+@media (max-width: 768px) {
+    .broadcast-alert {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 12px 14px;
+        gap: 10px;
+    }
+
+    .broadcast-actions {
+        width: 100%;
+    }
+
+    .broadcast-actions button {
+        flex: 1;
+    }
+}

@@ -132,7 +132,10 @@
                 <span id="user-display"
                     style="font-weight:950; color: var(--primary-color); letter-spacing: 1.5px;"></span>
             </div>
-            <div style="display:flex; gap:15px; align-items: center; margin-top: 5px;">
+            <div style="display:flex; gap:15px; align-items: center; margin-top: 5px; flex-wrap: wrap;">
+                <button type="button" onclick="requestMobileNotificationPermission()" id="alerts-perm-btn"
+                    style="background:transparent; border:1px solid var(--border-light); color:var(--text-white); padding:8px 14px; border-radius:8px; cursor:pointer; font-weight:900; font-size:0.78rem;"
+                    title="Enable Mobile Notifications">🔕 ALERTS</button>
                 <button onclick="toggleTheme()" id="theme-btn"
                     style="background:transparent; border:none; font-size:1.5rem; cursor:pointer;"
                     title="Toggle Light/Dark Mode">☀️</button>
@@ -150,6 +153,8 @@
                     OUT</button>
             </div>
         </div>
+
+        <div id="admin-broadcast-banner" class="hidden"></div>
 
         <div class="nav-tabs">
             <button id="btn-tasks" class="nav-btn active" onclick="switchView('view-tasks')"><span
@@ -199,6 +204,11 @@
                 </div>
             </div>
 
+            <div id="urgent-tasks-box" class="card urgent-tasks-box hidden">
+                <h2 class="sub-title" style="color:var(--danger-color); margin-bottom:12px;">🚨 URGENT TASKS</h2>
+                <div id="urgent-tasks-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+            </div>
+
             <div id="tasks-list"
                 style="display:grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap:20px;"></div>
 
@@ -245,6 +255,8 @@
                         </div>
                         <button type="button" id="btn-next-scout-team" onclick="loadNextAssignedTeam()" class="sb-btn pit-next-btn" style="border-color:var(--primary-color); color:var(--primary-color); padding:10px 16px;">NEXT TEAM ⏭️</button>
                     </div>
+
+                    <div id="pit-rescout-notice" class="pit-rescout-notice hidden"></div>
 
                     <datalist id="event-team-options"></datalist>
 
@@ -574,9 +586,13 @@
         </div>
 
         <div id="view-detail" class="view-section hidden">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom: 20px;">
                 <h1 id="detail-team-name" style="border:none; margin:0;">TEAM PROFILE</h1>
-                <button class="nav-btn" onclick="handleProfileReturn()">RETURN</button>
+                <div class="detail-header-actions">
+                    <button type="button" id="btn-detail-rescout-now" class="nav-btn" style="border-color:var(--accent-color); color:var(--accent-color);" onclick="rescoutCurrentProfileTeam()">🔄 RESCOUT NOW</button>
+                    <button type="button" id="btn-detail-assign-rescout" class="nav-btn hidden" style="border-color:var(--danger-color); color:var(--danger-color);" onclick="openRescoutDispatchModal(State.activeProfileTeam)">📋 ASSIGN RESCOUT</button>
+                    <button class="nav-btn" onclick="handleProfileReturn()">RETURN</button>
+                </div>
             </div>
 
             <div style="margin-bottom: 35px; border-bottom: 2px solid var(--border-grey); display: flex; gap: 15px;">
@@ -722,7 +738,7 @@
                 <div class="card">
                     <h2 class="sub-title">Manual Team Assignment</h2>
                     <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">Directly assign a
-                        specific team to a chosen scouter.</p>
+                        specific team to a chosen scouter, or flag an already-scouted team for a rescout.</p>
                     <div style="display:flex; flex-direction:column; gap:10px;">
                         <select id="manual-scout-select"
                             style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--border-light); background:var(--field-bg); color:var(--text-white); font-size:1rem;">
@@ -732,9 +748,66 @@
                             style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--border-light); background:var(--field-bg); color:var(--text-white); font-size:1rem;">
                             <option value="">Loading Event Teams...</option>
                         </select>
+                        <div class="tag-checkbox-wrapper" style="padding:10px 12px;">
+                            <input type="checkbox" id="manual-is-rescout">
+                            <label for="manual-is-rescout" style="font-size:0.85rem;">🔄 Flag as <strong>Rescout</strong> (re-queues even if already scouted)</label>
+                        </div>
+                        <input type="text" id="manual-rescout-reason" placeholder="Optional reason (e.g. Blurry photo, incomplete specs)"
+                            style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border-grey); background:var(--field-bg); color:var(--text-white); font-size:0.9rem;">
                         <button onclick="manualAssign()" class="submit-btn"
                             style="background:var(--border-light); border: 1px solid var(--border-grey); width:100%; padding:15px 25px; font-size: 0.9rem; margin-top:5px;">DIRECT
                             ASSIGN TEAM</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" style="border: 2px solid var(--primary-color); margin-bottom: 30px;">
+                <h2 class="sub-title" style="color: var(--primary-color);">Broadcasts, Direct Alerts &amp; Urgent Tasks</h2>
+                <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 18px;">Send instant alerts to everyone or a specific person, or dispatch an urgent runner / team-scout task with mobile notifications.</p>
+                <div class="dashboard-grid" style="grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div style="display:flex; flex-direction:column; gap:12px;">
+                        <div style="display:flex; flex-direction:column; gap:6px;">
+                            <label style="font-size:0.75rem; font-weight:900; color:var(--text-muted); text-transform:uppercase;">Message / Task Type</label>
+                            <select id="admin-msg-type" onchange="toggleAdminMessageFields()"
+                                style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--border-light); background:var(--field-bg); color:var(--text-white); font-size:0.95rem;">
+                                <option value="message">📢 Broadcast / Direct Message</option>
+                                <option value="urgent_runner">🚨 Urgent Task — Bring Something / Pit Runner</option>
+                                <option value="urgent_scout">🚨 Urgent Task — Urgently Scout / Rescout Team</option>
+                            </select>
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:6px;">
+                            <label style="font-size:0.75rem; font-weight:900; color:var(--text-muted); text-transform:uppercase;">Recipient</label>
+                            <select id="admin-msg-recipient"
+                                style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--border-light); background:var(--field-bg); color:var(--text-white); font-size:0.95rem;">
+                                <option value="__ALL__">📢 EVERYONE (All Event Users)</option>
+                            </select>
+                        </div>
+                        <div id="admin-msg-team-wrap" class="hidden" style="display:flex; flex-direction:column; gap:6px;">
+                            <label style="font-size:0.75rem; font-weight:900; color:var(--accent-color); text-transform:uppercase;">Target Team #</label>
+                            <input type="number" id="admin-msg-team" list="event-team-options" placeholder="e.g. 141"
+                                style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--accent-color); background:var(--field-bg); color:var(--text-white); font-size:1rem;">
+                        </div>
+                        <div id="admin-msg-priority-wrap" style="display:flex; flex-direction:column; gap:6px;">
+                            <label style="font-size:0.75rem; font-weight:900; color:var(--text-muted); text-transform:uppercase;">Priority</label>
+                            <select id="admin-msg-priority"
+                                style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--border-light); background:var(--field-bg); color:var(--text-white); font-size:0.95rem;">
+                                <option value="normal">Normal Alert</option>
+                                <option value="urgent">🚨 Urgent (Red Banner + Mobile Push/Vibrate)</option>
+                            </select>
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:6px;">
+                            <label style="font-size:0.75rem; font-weight:900; color:var(--text-muted); text-transform:uppercase;">Message / Task Instructions</label>
+                            <textarea id="admin-msg-text" rows="3" placeholder="e.g. Bring a charged 12V battery to queuing! / Retake photo for Team 141"
+                                style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--border-light); background:var(--field-bg); color:var(--text-white); font-size:0.95rem; font-family:inherit;"></textarea>
+                        </div>
+                        <button type="button" id="admin-send-msg-btn" onclick="sendAdminMessage()" class="submit-btn" style="padding:14px 20px; font-size:0.9rem;">SEND ALERT / TASK</button>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span style="font-size:0.75rem; font-weight:900; color:var(--text-muted); text-transform:uppercase;">Recent Alerts &amp; Task Status</span>
+                            <button type="button" class="sb-btn" style="padding:4px 10px; font-size:0.7rem;" onclick="loadAdminSentMessages()">REFRESH</button>
+                        </div>
+                        <div id="admin-recent-messages" class="admin-scroll-box" style="max-height:360px;"></div>
                     </div>
                 </div>
             </div>

@@ -1,6 +1,8 @@
 export const State = {
     seasonConfig: null,
     myAssignments: [],
+    pendingRescoutTeams: {},
+    adminMessages: [],
     currentUserId: null,
     lastDataRefreshAt: null,
     statboticsCache: {},

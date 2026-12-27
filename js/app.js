@@ -5,9 +5,9 @@ import { applyTeamBranding, showToast, toggleTheme, togglePasswordVisibility, sw
 import { TEMP_SCOUTER_STORAGE_KEY, setSyncState, updateConnectionUI, checkConnection, switchAuthMode, handleQuickJoin, signInAnonymousTempScouter, checkInUserProfile, handleAuth, handleLogout, bootApplication, showAuthScreen, launchSecureSession } from './auth.js';
 import { renderDynamicMatchForm, renderDynamicPitFields, adjustMatchCounter, updateMatchScorePreview, handlePitTeamInput, handleMatchTeamInput, getPitFormData, saveDraft, handleScoutSubmit, getMatchFormData, resetMatchForm, handleMatchScoutSubmit, compressImage, previewRobotImage, saveToOfflineQueue, dataURItoBlob, processPayloadUpload, uploadOfflineData, startDictation, resetDictationBtn } from './forms.js';
 import * as DraftModule from './draft.js';
-import { renderMasterRoster, launchDrillDownProfile, triggerScheduleDrillDown, handleProfileReturn, exportMergedStatboticsData, downloadRosterCSV, saveStrategistNote } from './roster.js';
+import { renderMasterRoster, launchDrillDownProfile, triggerScheduleDrillDown, handleProfileReturn, exportMergedStatboticsData, downloadRosterCSV, saveStrategistNote, rescoutCurrentProfileTeam } from './roster.js';
 import { predictAllianceScore, loadTeamSchedule, jumpToNextMatch, openMatchVideo, closeMatchVideo, loadLiveStream } from './schedule.js';
-import { loadAdminTelemetry, renderAdminScouterPool, selectScouterPoolPreset, purgeTempScouters, wipeAssignments, autoAssign, manualAssign, populateManualDispatchDropdowns, loadUserAdminTable, assignAllToScouter, setGlobalEvent, runAutoDNP, subscribeToLiveTelemetry, generatePartnerLink, initSeasonBuilder, renderSeasonBuilder, syncSeasonBuilderFromDOM, sbPitTypeChanged, sbAddGamePiece, sbRemoveGamePiece, sbAddLocation, sbRemoveLocation, sbAddEndgameOption, sbRemoveEndgameOption, sbAddRankingPoint, sbRemoveRankingPoint, sbAddPitField, sbRemovePitField, sbStartNewSeason, sbResetTo2026Default, sbLoadSelectedSeason, sbSaveSeasonConfig } from './admin.js';
+import { loadAdminTelemetry, renderAdminScouterPool, selectScouterPoolPreset, purgeTempScouters, wipeAssignments, autoAssign, manualAssign, populateManualDispatchDropdowns, toggleAdminMessageFields, sendAdminMessage, loadAdminSentMessages, deleteAdminMessage, openRescoutDispatchModal, loadUserAdminTable, assignAllToScouter, setGlobalEvent, runAutoDNP, subscribeToLiveTelemetry, generatePartnerLink, initSeasonBuilder, renderSeasonBuilder, syncSeasonBuilderFromDOM, sbPitTypeChanged, sbAddGamePiece, sbRemoveGamePiece, sbAddLocation, sbRemoveLocation, sbAddEndgameOption, sbRemoveEndgameOption, sbAddRankingPoint, sbRemoveRankingPoint, sbAddPitField, sbRemovePitField, sbStartNewSeason, sbResetTo2026Default, sbLoadSelectedSeason, sbSaveSeasonConfig } from './admin.js';
 import { renderPitMap } from './pitmap.js';
 import { initRadialMenu } from './radial.js';
 
@@ -234,6 +234,7 @@ export async function refreshApplicationData(options = {}) {
         });
 
         renderActiveAssignments();
+        await fetchAdminMessages(true);
         populateEventTeamDatalist();
         if (['admin', 'owner'].includes(State.currentUserRole)) {
             populateManualDispatchDropdowns();
@@ -385,16 +386,15 @@ export function getScouterPendingTeams() {
             .map(s => parseInt(s.team_number, 10))
             .filter(n => !isNaN(n))
     );
-    const queuedScouted = new Set(
-        getOfflineQueuedPitReports()
-            .map(q => parseInt(q.team_number, 10))
-            .filter(n => !isNaN(n))
-    );
+    const queuedReports = getOfflineQueuedPitReports();
 
     const pendingSet = new Set();
     myAssignments.forEach(a => {
         const num = parseInt(a.team_number, 10);
-        if (!isNaN(num) && !a.completed && !cloudScouted.has(num) && !queuedScouted.has(num)) {
+        if (isNaN(num) || a.completed) return;
+        const queuedAfter = queuedReports.some(q => parseInt(q.team_number, 10) === num && (!q.created_at || !a.created_at || q.created_at >= a.created_at));
+        if (queuedAfter) return;
+        if (a.is_rescout || !cloudScouted.has(num)) {
             pendingSet.add(num);
         }
     });
@@ -504,6 +504,21 @@ export async function renderActiveAssignments() {
                     </div>`).join('') : '<div style="color:var(--text-muted); font-style:italic;">No data yet.</div>';
     }
 
+    const rescoutTeamsMap = {};
+    if (assignments) {
+        assignments.filter(a => !a.completed && a.is_rescout).forEach(a => {
+            const num = parseInt(a.team_number, 10);
+            if (!isNaN(num)) {
+                rescoutTeamsMap[num] = {
+                    reason: a.rescout_reason || 'Rescout requested',
+                    scouter_email: a.scouter_email,
+                    created_at: a.created_at
+                };
+            }
+        });
+    }
+    State.pendingRescoutTeams = rescoutTeamsMap;
+
     const myAssignments = assignments ? assignments.filter(a => a.scouter_email === State.currentUser) : [];
     State.myAssignments = myAssignments;
 
@@ -513,7 +528,14 @@ export async function renderActiveAssignments() {
     const scoutedNumbers = cloudScoutedTeams.map(s => parseInt(s.team_number, 10)).filter(n => !isNaN(n));
     const allDoneNumbers = new Set([...scoutedNumbers, ...queuedNumbers]);
 
-    const myCompleted = myAssignments.filter(a => a.completed || allDoneNumbers.has(parseInt(a.team_number, 10))).length;
+    const myCompleted = myAssignments.filter(a => {
+        const num = parseInt(a.team_number, 10);
+        if (a.completed) return true;
+        if (a.is_rescout) {
+            return queuedPitReports.some(q => parseInt(q.team_number, 10) === num && (!q.created_at || !a.created_at || q.created_at >= a.created_at));
+        }
+        return allDoneNumbers.has(num);
+    }).length;
     const myTotal = myAssignments.length;
     const perc = myTotal === 0 ? 100 : Math.round((myCompleted / myTotal) * 100);
 
@@ -528,16 +550,24 @@ export async function renderActiveAssignments() {
     document.getElementById('scout-progress-bar').style.width = `${perc}%`;
 
     const pendingTasks = myAssignments
-        .filter(a => !a.completed && !allDoneNumbers.has(parseInt(a.team_number, 10)))
-        .sort((a, b) => parseInt(a.team_number, 10) - parseInt(b.team_number, 10));
+        .filter(a => {
+            if (a.completed) return false;
+            const num = parseInt(a.team_number, 10);
+            const queuedAfter = queuedPitReports.some(q => parseInt(q.team_number, 10) === num && (!q.created_at || !a.created_at || q.created_at >= a.created_at));
+            if (queuedAfter) return false;
+            return a.is_rescout || !allDoneNumbers.has(num);
+        })
+        .sort((a, b) => {
+            if (Boolean(a.is_rescout) !== Boolean(b.is_rescout)) return a.is_rescout ? -1 : 1;
+            return parseInt(a.team_number, 10) - parseInt(b.team_number, 10);
+        });
 
     if (pendingTasks.length > State.previousAssignmentCount && State.previousAssignmentCount !== 0) {
-        if (Notification.permission === "granted") {
-            new Notification("New Scouting Assignment", {
-                body: `You have ${pendingTasks.length} teams waiting.`,
-                icon: `https://www.thebluealliance.com/avatar/${APP_CONFIG.defaultEventYear}/frc${APP_CONFIG.teamNumber}.png`
-            });
-        }
+        triggerMobileAlertNotification(
+            "New Scouting Assignment",
+            `You have ${pendingTasks.length} teams waiting.`,
+            { tag: 'wobot-assignments' }
+        );
     }
     State.previousAssignmentCount = pendingTasks.length;
 
@@ -545,14 +575,21 @@ export async function renderActiveAssignments() {
         list.innerHTML = pendingTasks.map(task => {
             const teamNum = parseInt(task.team_number, 10);
             const tbaName = getTeamNameFromRoster(teamNum);
+            const isRescout = Boolean(task.is_rescout);
+            const reasonArg = JSON.stringify(task.rescout_reason || '').replace(/"/g, '&quot;');
             return `
-                    <div class="card" style="display:flex; justify-content:space-between; align-items:center; gap:12px; border-left: 10px solid var(--primary-color); margin-bottom:0;">
+                    <div class="card" style="display:flex; justify-content:space-between; align-items:center; gap:12px; border-left: 10px solid ${isRescout ? 'var(--accent-color)' : 'var(--primary-color)'}; margin-bottom:0;">
                         <div>
-                            <span style="font-weight:950; font-size: 1.6rem; color: var(--primary-color);">TEAM ${teamNum}</span>
+                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                <span style="font-weight:950; font-size: 1.6rem; color: ${isRescout ? 'var(--accent-color)' : 'var(--primary-color)'};">TEAM ${teamNum}</span>
+                                ${isRescout ? `<span class="rescout-pill">🔄 RESCOUT</span>` : ''}
+                            </div>
                             ${tbaName ? `<div style="font-size:0.95rem; font-weight:800; color:var(--text-white);">${escapeHtml(tbaName)}</div>` : ''}
-                            <div style="font-size: 0.78rem; color: var(--text-muted); text-transform:uppercase; letter-spacing: 1px;">Awaiting Pit Inspection</div>
+                            <div style="font-size: 0.78rem; color: var(--text-muted); text-transform:uppercase; letter-spacing: 1px;">
+                                ${isRescout && task.rescout_reason ? escapeHtml(task.rescout_reason) : (isRescout ? 'Rescout Requested' : 'Awaiting Pit Inspection')}
+                            </div>
                         </div>
-                        <button onclick="launchScoutingSession(${teamNum})" class="submit-btn" style="width:auto; padding:12px 26px; font-size: 0.9rem;">INSPECT</button>
+                        <button onclick="launchScoutingSession(${teamNum}, { isRescout: ${isRescout}, reason: ${reasonArg} })" class="submit-btn" style="width:auto; padding:12px 26px; font-size: 0.9rem; ${isRescout ? 'background:var(--accent-color); color:#000;' : ''}">${isRescout ? 'RESCOUT' : 'INSPECT'}</button>
                     </div>
                 `;
         }).join('');
@@ -607,7 +644,10 @@ export async function renderActiveAssignments() {
                             <div style="font-weight:800; color:var(--text-white); font-size:0.9rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(displayName)}</div>
                             <div style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">SCOUTER: ${escapeHtml(team.scouter_initials || team.scouter_name?.split('@')[0] || 'Unknown')}</div>
                         </div>
-                        <button type="button" onclick="openScoutedReportFromTasks(${num})" class="sb-btn" style="border-color:var(--success-color); color:var(--success-color);">VIEW</button>
+                        <div style="display:flex; gap:6px; flex-shrink:0;">
+                            <button type="button" onclick="openScoutedReportFromTasks(${num})" class="sb-btn" style="border-color:var(--success-color); color:var(--success-color);">VIEW</button>
+                            <button type="button" onclick="launchScoutingSession(${num}, { isRescout: true, reason: 'Manual rescout' })" class="sb-btn" style="border-color:var(--accent-color); color:var(--accent-color);" title="Rescout Team">🔄</button>
+                        </div>
                     </div>
                 `
             });
@@ -834,14 +874,383 @@ export async function fetchGlobalEventKey() {
         applyTeamBranding();
 
         loadPickListsFromStorage();
+        setupBroadcastRealtime();
+        await fetchAdminMessages(false);
     } catch (err) {
         console.warn('[App] fetchGlobalEventKey failed, using cached season config:', err);
         if (!State.seasonConfig) initSeasonConfigFromCache();
     }
 }
 
+// ============================================================================
+// MOBILE NOTIFICATIONS, REALTIME BROADCASTS & URGENT TASKS
+// ============================================================================
+
+let broadcastAlertsChannel = null;
+const seenBroadcastIds = new Set();
+
+function getDismissedMessagesKey() {
+    return `wobot_dismissed_msgs_${State.currentUser || 'anon'}`;
+}
+
+function getDismissedMessageIds() {
+    try {
+        return new Set(JSON.parse(localStorage.getItem(getDismissedMessagesKey()) || '[]'));
+    } catch (e) {
+        return new Set();
+    }
+}
+
+export function dismissBroadcastMessage(msgId) {
+    if (!msgId) return;
+    const dismissed = getDismissedMessageIds();
+    dismissed.add(msgId);
+    localStorage.setItem(getDismissedMessagesKey(), JSON.stringify([...dismissed].slice(-100)));
+    renderBroadcastBanner();
+}
+
+function playUrgentChime() {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        [880, 1174].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+            gain.gain.setValueAtTime(0.12, now + idx * 0.14);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.13);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.14);
+            osc.stop(now + idx * 0.14 + 0.14);
+        });
+    } catch (e) { }
+}
+
+export function updateAlertsPermissionUI() {
+    const btn = document.getElementById('alerts-perm-btn');
+    if (!btn) return;
+    if (!('Notification' in window)) {
+        btn.innerText = '🔕 NO PUSH';
+        btn.style.opacity = '0.5';
+        return;
+    }
+    if (Notification.permission === 'granted') {
+        btn.innerText = '🔔 ALERTS ON';
+        btn.style.borderColor = 'var(--success-color)';
+        btn.style.color = 'var(--success-color)';
+    } else if (Notification.permission === 'denied') {
+        btn.innerText = '🔕 BLOCKED';
+        btn.style.borderColor = 'var(--danger-color)';
+        btn.style.color = 'var(--danger-color)';
+    } else {
+        btn.innerText = '🔔 ENABLE ALERTS';
+        btn.style.borderColor = 'var(--accent-color)';
+        btn.style.color = 'var(--accent-color)';
+    }
+}
+
+export async function requestMobileNotificationPermission() {
+    if (!('Notification' in window)) {
+        return showToast('Browser notifications are not supported on this device (iOS requires Add to Home Screen).');
+    }
+
+    try {
+        const result = await Notification.requestPermission();
+        updateAlertsPermissionUI();
+        if (result === 'granted') {
+            if ('vibrate' in navigator) navigator.vibrate([120, 60, 120]);
+            playUrgentChime();
+            new Notification('WOBOT Scouting Alerts Enabled', {
+                body: 'You will receive alerts for urgent tasks, rescouts, and admin broadcasts.',
+                tag: 'wobot-alerts-test'
+            });
+            showToast('Mobile notifications enabled!');
+        } else {
+            showToast('Notification permission was not granted.');
+        }
+    } catch (err) {
+        showToast('Unable to enable notifications on this browser.');
+    }
+}
+
+export function triggerMobileAlertNotification(title, body, { urgent = false, tag = '' } = {}) {
+    try {
+        if ('vibrate' in navigator) {
+            navigator.vibrate(urgent ? [250, 100, 250, 100, 250] : [90, 40, 90]);
+        }
+    } catch (e) { }
+
+    if (urgent) playUrgentChime();
+
+    try {
+        if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification(title, {
+                body,
+                tag: tag || undefined,
+                renotify: Boolean(urgent)
+            });
+        }
+    } catch (e) { }
+}
+
+function isMessageForCurrentUser(msg) {
+    if (!msg) return false;
+    if (!msg.recipient_email) return true;
+    return String(msg.recipient_email).toLowerCase() === String(State.currentUser || '').toLowerCase();
+}
+
+function handleIncomingAdminMessage(msg, shouldNotify = true) {
+    if (!msg || !msg.id) return;
+    if (msg.event_key && State.activeEventKey && msg.event_key !== State.activeEventKey) return;
+
+    const existingIdx = (State.adminMessages || []).findIndex(m => m.id === msg.id);
+    if (existingIdx >= 0) {
+        State.adminMessages[existingIdx] = msg;
+    } else {
+        State.adminMessages = [msg, ...(State.adminMessages || [])].slice(0, 30);
+    }
+
+    const relevant = isMessageForCurrentUser(msg) && msg.status !== 'completed';
+    const isBrandNew = !seenBroadcastIds.has(msg.id);
+    seenBroadcastIds.add(msg.id);
+
+    if (shouldNotify && isBrandNew && relevant && msg.sender_email !== State.currentUser) {
+        const isUrgent = msg.priority === 'urgent' || msg.msg_type !== 'message';
+        const title = msg.msg_type === 'urgent_scout'
+            ? `🔄 URGENT SCOUT: Team ${msg.team_number || ''}`
+            : (msg.msg_type === 'urgent_runner'
+                ? '🚨 URGENT RUNNER TASK'
+                : (msg.recipient_email ? `📩 Direct Message from ${msg.sender_name || 'Admin'}` : `📢 Broadcast from ${msg.sender_name || 'Admin'}`));
+
+        showToast(`${title}: ${msg.message}`);
+        triggerMobileAlertNotification(title, msg.message, { urgent: isUrgent, tag: `wobot-msg-${msg.id}` });
+
+        if (msg.msg_type === 'urgent_scout') {
+            refreshApplicationData({ silent: true });
+        }
+    }
+
+    renderBroadcastBanner();
+    renderUrgentTasksBox();
+}
+
+export function broadcastRealtimeMessage(eventName, payload) {
+    if (!broadcastAlertsChannel) return;
+    try {
+        broadcastAlertsChannel.send({
+            type: 'broadcast',
+            event: eventName,
+            payload
+        });
+    } catch (e) { }
+}
+
+export async function setupBroadcastRealtime() {
+    if (!State.activeEventKey || State.activeEventKey === 'Pending...') return;
+    if (broadcastAlertsChannel) {
+        await sbClient.removeChannel(broadcastAlertsChannel);
+    }
+
+    broadcastAlertsChannel = sbClient.channel(`event_alerts_${State.activeEventKey}`)
+        .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'admin_messages', filter: `event_key=eq.${State.activeEventKey}` },
+            (payload) => {
+                if (payload.eventType === 'DELETE') {
+                    State.adminMessages = (State.adminMessages || []).filter(m => m.id !== payload.old?.id);
+                    renderBroadcastBanner();
+                    renderUrgentTasksBox();
+                    return;
+                }
+                if (payload.new) {
+                    handleIncomingAdminMessage(payload.new, payload.eventType === 'INSERT');
+                }
+            }
+        )
+        .on('broadcast', { event: 'admin_message' }, (payload) => {
+            if (payload?.payload) {
+                handleIncomingAdminMessage(payload.payload, true);
+            }
+        })
+        .on('broadcast', { event: 'task_completed' }, (payload) => {
+            const info = payload?.payload;
+            if (!info?.id) return;
+            if (info.deleted) {
+                State.adminMessages = (State.adminMessages || []).filter(m => m.id !== info.id);
+            } else {
+                const idx = (State.adminMessages || []).findIndex(m => m.id === info.id);
+                if (idx >= 0) {
+                    State.adminMessages[idx] = { ...State.adminMessages[idx], status: 'completed', completed_by: info.completed_by };
+                }
+            }
+            renderBroadcastBanner();
+            renderUrgentTasksBox();
+        })
+        .subscribe();
+}
+
+export async function fetchAdminMessages(triggerAlertsForNew = true) {
+    if (!State.activeEventKey || State.activeEventKey === 'Pending...') return;
+    try {
+        const twelveHoursAgo = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
+        const { data, error } = await sbClient
+            .from('admin_messages')
+            .select('*')
+            .eq('event_key', State.activeEventKey)
+            .gte('created_at', twelveHoursAgo)
+            .order('created_at', { ascending: false })
+            .limit(25);
+
+        if (error) return;
+        const rows = Array.isArray(data) ? data : [];
+        State.adminMessages = rows;
+
+        rows.forEach(msg => {
+            const alreadySeen = seenBroadcastIds.has(msg.id);
+            seenBroadcastIds.add(msg.id);
+            if (triggerAlertsForNew && !alreadySeen && isMessageForCurrentUser(msg) && msg.status !== 'completed' && msg.sender_email !== State.currentUser) {
+                const isUrgent = msg.priority === 'urgent' || msg.msg_type !== 'message';
+                triggerMobileAlertNotification(
+                    isUrgent ? '🚨 URGENT ALERT' : '📢 Team Message',
+                    msg.message,
+                    { urgent: isUrgent, tag: `wobot-msg-${msg.id}` }
+                );
+            }
+        });
+
+        renderBroadcastBanner();
+        renderUrgentTasksBox();
+    } catch (e) { }
+}
+
+export async function completeUrgentTask(msgId) {
+    if (!msgId) return;
+    try {
+        const completedBy = State.currentUser || 'scouter';
+        const { error } = await sbClient
+            .from('admin_messages')
+            .update({
+                status: 'completed',
+                completed_by: completedBy,
+                completed_at: new Date().toISOString()
+            })
+            .eq('id', msgId);
+        if (error) throw error;
+
+        const idx = (State.adminMessages || []).findIndex(m => m.id === msgId);
+        if (idx >= 0) {
+            State.adminMessages[idx] = { ...State.adminMessages[idx], status: 'completed', completed_by: completedBy };
+        }
+        broadcastRealtimeMessage('task_completed', { id: msgId, completed_by: completedBy });
+        showToast('Urgent task marked complete!');
+        renderBroadcastBanner();
+        renderUrgentTasksBox();
+    } catch (err) {
+        showToast(`Could not update task: ${err.message}`);
+    }
+}
+
+export function renderBroadcastBanner() {
+    const banner = document.getElementById('admin-broadcast-banner');
+    if (!banner) return;
+
+    const dismissed = getDismissedMessageIds();
+    const visibleMsgs = (State.adminMessages || []).filter(m =>
+        m &&
+        m.status !== 'completed' &&
+        isMessageForCurrentUser(m) &&
+        !dismissed.has(m.id)
+    ).slice(0, 3);
+
+    if (visibleMsgs.length === 0) {
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+        return;
+    }
+
+    banner.classList.remove('hidden');
+    banner.innerHTML = visibleMsgs.map(m => {
+        const isUrgent = m.priority === 'urgent' || m.msg_type !== 'message';
+        const isDirect = Boolean(m.recipient_email);
+        const typeLabel = m.msg_type === 'urgent_scout'
+            ? `🔄 URGENT SCOUT TEAM ${m.team_number || ''}`
+            : (m.msg_type === 'urgent_runner'
+                ? '🚨 URGENT TASK'
+                : (isDirect ? '📩 DIRECT MESSAGE' : '📢 TEAM BROADCAST'));
+        const timeStr = new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const reasonArg = JSON.stringify(m.message || '').replace(/"/g, '&quot;');
+
+        let actionBtns = '';
+        if (m.msg_type === 'urgent_scout' && m.team_number) {
+            actionBtns += `<button type="button" class="sb-btn" style="border-color:var(--accent-color); color:var(--accent-color);" onclick="launchScoutingSession(${parseInt(m.team_number, 10)}, { isRescout: true, reason: ${reasonArg} })">🔍 SCOUT #${parseInt(m.team_number, 10)}</button>`;
+        }
+        if (m.msg_type === 'urgent_runner' || m.msg_type === 'urgent_scout') {
+            actionBtns += `<button type="button" class="sb-btn sb-btn-add" onclick="completeUrgentTask('${escapeHtml(m.id)}')">✅ MARK DONE</button>`;
+        } else {
+            actionBtns += `<button type="button" class="sb-btn" onclick="dismissBroadcastMessage('${escapeHtml(m.id)}')">DISMISS ✓</button>`;
+        }
+
+        return `
+            <div class="broadcast-alert ${isUrgent ? 'urgent' : ''} ${isDirect ? 'direct' : ''}">
+                <div style="flex:1; min-width:200px;">
+                    <div class="broadcast-meta">${escapeHtml(typeLabel)} • FROM ${escapeHtml(m.sender_name || 'ADMIN')} • ${escapeHtml(timeStr)}</div>
+                    <div class="broadcast-text">${escapeHtml(m.message)}</div>
+                </div>
+                <div class="broadcast-actions">${actionBtns}</div>
+            </div>
+        `;
+    }).join('');
+}
+
+export function renderUrgentTasksBox() {
+    const box = document.getElementById('urgent-tasks-box');
+    const list = document.getElementById('urgent-tasks-list');
+    if (!box || !list) return;
+
+    const urgentTasks = (State.adminMessages || []).filter(m =>
+        m &&
+        m.status !== 'completed' &&
+        (m.msg_type === 'urgent_runner' || m.msg_type === 'urgent_scout') &&
+        isMessageForCurrentUser(m)
+    );
+
+    if (urgentTasks.length === 0) {
+        box.classList.add('hidden');
+        list.innerHTML = '';
+        return;
+    }
+
+    box.classList.remove('hidden');
+    list.innerHTML = urgentTasks.map(m => {
+        const isDirect = Boolean(m.recipient_email);
+        const reasonArg = JSON.stringify(m.message || '').replace(/"/g, '&quot;');
+        const scoutBtn = (m.msg_type === 'urgent_scout' && m.team_number)
+            ? `<button type="button" class="sb-btn" style="border-color:var(--accent-color); color:var(--accent-color);" onclick="launchScoutingSession(${parseInt(m.team_number, 10)}, { isRescout: true, reason: ${reasonArg} })">🔍 SCOUT TEAM ${parseInt(m.team_number, 10)}</button>`
+            : '';
+
+        return `
+            <div style="background:var(--field-bg); border:1px solid var(--danger-color); border-radius:8px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <div style="flex:1; min-width:200px;">
+                    <div style="font-size:0.72rem; font-weight:900; color:#ff6b6b; text-transform:uppercase;">
+                        ${m.msg_type === 'urgent_scout' ? `🔄 URGENT SCOUT TEAM ${m.team_number || ''}` : '🏃 URGENT RUNNER TASK'} • ${isDirect ? 'ASSIGNED TO YOU' : 'OPEN TO TEAM'}
+                    </div>
+                    <div style="font-weight:800; color:var(--text-white); font-size:0.95rem; margin-top:3px;">${escapeHtml(m.message)}</div>
+                </div>
+                <div class="broadcast-actions">
+                    ${scoutBtn}
+                    <button type="button" class="sb-btn sb-btn-add" onclick="completeUrgentTask('${escapeHtml(m.id)}')">✅ MARK DONE</button>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
 export function initPermissionsUI() {
-    if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+    updateAlertsPermissionUI();
 
     if (['strategist', 'drive_coach', 'admin', 'owner'].includes(State.currentUserRole)) {
         document.getElementById('btn-roster')?.classList.remove('hidden');
@@ -858,12 +1267,28 @@ export function initPermissionsUI() {
     }
 }
 
-export function launchScoutingSession(teamNum) {
+export function launchScoutingSession(teamNum, options = {}) {
     const num = parseInt(teamNum, 10);
     const tbaName = getTeamNameFromRoster(num);
-    showToast(`Loading form for Team ${num}${tbaName ? ' — ' + tbaName : ''}`);
+    const pendingRescout = State.pendingRescoutTeams?.[num];
+    const isRescout = Boolean(options.isRescout || pendingRescout);
+    const reason = options.reason || pendingRescout?.reason || '';
+
+    showToast(`${isRescout ? 'Rescouting' : 'Loading form for'} Team ${num}${tbaName ? ' — ' + tbaName : ''}`);
     switchView('view-scout');
     autofillPitTeamInfo(num);
+
+    const noticeEl = document.getElementById('pit-rescout-notice');
+    if (noticeEl) {
+        if (isRescout) {
+            noticeEl.classList.remove('hidden');
+            noticeEl.innerHTML = `🔄 RESCOUTING TEAM ${num}${tbaName ? ' (' + escapeHtml(tbaName) + ')' : ''}${reason ? ' — Reason: ' + escapeHtml(reason) : ''}`;
+        } else {
+            noticeEl.classList.add('hidden');
+            noticeEl.innerText = '';
+        }
+    }
+
     window.scrollTo(0, 0);
 }
 
@@ -1419,6 +1844,7 @@ window.handleProfileReturn = handleProfileReturn;
 window.exportMergedStatboticsData = exportMergedStatboticsData;
 window.downloadRosterCSV = downloadRosterCSV;
 window.saveStrategistNote = saveStrategistNote;
+window.rescoutCurrentProfileTeam = rescoutCurrentProfileTeam;
 window.predictAllianceScore = predictAllianceScore;
 window.loadTeamSchedule = loadTeamSchedule;
 window.jumpToNextMatch = jumpToNextMatch;
@@ -1433,6 +1859,15 @@ window.wipeAssignments = wipeAssignments;
 window.autoAssign = autoAssign;
 window.manualAssign = manualAssign;
 window.populateManualDispatchDropdowns = populateManualDispatchDropdowns;
+window.toggleAdminMessageFields = toggleAdminMessageFields;
+window.sendAdminMessage = sendAdminMessage;
+window.loadAdminSentMessages = loadAdminSentMessages;
+window.deleteAdminMessage = deleteAdminMessage;
+window.openRescoutDispatchModal = openRescoutDispatchModal;
+window.dismissBroadcastMessage = dismissBroadcastMessage;
+window.completeUrgentTask = completeUrgentTask;
+window.requestMobileNotificationPermission = requestMobileNotificationPermission;
+window.updateAlertsPermissionUI = updateAlertsPermissionUI;
 window.loadUserAdminTable = loadUserAdminTable;
 window.assignAllToScouter = assignAllToScouter;
 window.setGlobalEvent = setGlobalEvent;

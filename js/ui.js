@@ -4,7 +4,7 @@ import { updateTelemetryView } from './api.js';
 import { renderCompareSidebar, updateRadarChart } from './draft.js';
 import { renderMasterRoster } from './roster.js';
 import { loadTeamSchedule } from './schedule.js';
-import { loadUserAdminTable, initSeasonBuilder, renderAdminScouterPool } from './admin.js';
+import { loadUserAdminTable, initSeasonBuilder, renderAdminScouterPool, loadAdminSentMessages, toggleAdminMessageFields } from './admin.js';
 import { renderDynamicMatchForm, renderDynamicPitFields } from './forms.js';
 import { updateNextTeamBanner, populateEventTeamDatalist, refreshApplicationData } from './app.js';
 
@@ -130,6 +130,8 @@ export function switchView(targetId) {
     if (targetId === 'view-admin') {
         initSeasonBuilder();
         renderAdminScouterPool();
+        toggleAdminMessageFields();
+        loadAdminSentMessages();
         if (State.currentUserRole === 'owner') loadUserAdminTable();
     }
 }

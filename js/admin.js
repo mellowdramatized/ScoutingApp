@@ -11,7 +11,7 @@ import { State } from './state.js';
 import { sbClient, apiFetchTBA } from './api.js';
 import { showToast, applyTeamBranding } from './ui.js';
 import { setSyncState } from './auth.js';
-import { refreshApplicationData, fetchStatboticsRoster, fetchGlobalEventKey, populateEventTeamDatalist } from './app.js';
+import { refreshApplicationData, fetchStatboticsRoster, fetchGlobalEventKey, populateEventTeamDatalist, broadcastRealtimeMessage } from './app.js';
 import { renderDynamicMatchForm, renderDynamicPitFields } from './forms.js';
 
 let builderDraftConfig = null;
@@ -819,29 +819,51 @@ export async function autoAssign() {
 export async function manualAssign() {
     const targetScouter = document.getElementById('manual-scout-select').value;
     const targetTeam = document.getElementById('manual-team-select').value;
+    const isRescout = Boolean(document.getElementById('manual-is-rescout')?.checked);
+    const reason = (document.getElementById('manual-rescout-reason')?.value || '').trim();
 
     if (!targetScouter || !targetTeam) {
         return showToast("Error: Please select both a Scouter and a Team.");
     }
 
+    const teamNum = parseInt(targetTeam, 10);
     setSyncState(true);
     try {
         const payload = [{
             scouter_email: targetScouter,
-            team_number: parseInt(targetTeam),
+            team_number: teamNum,
             event_key: State.activeEventKey,
-            completed: false
+            completed: false,
+            is_rescout: isRescout,
+            rescout_reason: reason || null
         }];
 
         const { error } = await sbClient.from('scout_assignments').insert(payload);
         if (error) throw error;
 
-        showToast(`Success: Team ${targetTeam} assigned to ${targetScouter.split('@')[0]}`);
+        if (isRescout) {
+            await dispatchMessageRecord({
+                recipientEmail: targetScouter,
+                msgType: 'urgent_scout',
+                teamNumber: teamNum,
+                message: reason || `Please rescout Team ${teamNum} (retake photo / verify specs).`,
+                priority: 'urgent'
+            });
+        }
+
+        showToast(isRescout
+            ? `Rescout dispatched for Team ${teamNum} → ${targetScouter.split('@')[0]}`
+            : `Success: Team ${teamNum} assigned to ${targetScouter.split('@')[0]}`);
 
         document.getElementById('manual-scout-select').value = "";
         document.getElementById('manual-team-select').value = "";
+        const rescoutCb = document.getElementById('manual-is-rescout');
+        const reasonInput = document.getElementById('manual-rescout-reason');
+        if (rescoutCb) rescoutCb.checked = false;
+        if (reasonInput) reasonInput.value = "";
 
         await refreshApplicationData();
+        await loadAdminSentMessages();
     } catch (err) {
         showToast(`Assignment Failed: ${err.message}`);
     } finally {
@@ -853,45 +875,342 @@ export async function populateManualDispatchDropdowns() {
     try {
         const { data: profiles } = await sbClient
             .from('profiles')
-            .select('email, display_name, is_temp, active_event, checked_in')
-            .eq('role', 'scouter');
+            .select('email, display_name, role, is_temp, active_event, checked_in');
         const scouterSelect = document.getElementById('manual-scout-select');
+        const msgRecipientSelect = document.getElementById('admin-msg-recipient');
 
-        if (profiles && profiles.length > 0) {
-            const sorted = [...profiles].sort((a, b) => {
-                const aLive = (a.checked_in && a.active_event === State.activeEventKey) ? 0 : 1;
-                const bLive = (b.checked_in && b.active_event === State.activeEventKey) ? 0 : 1;
-                if (aLive !== bLive) return aLive - bLive;
-                return String(a.display_name || a.email).localeCompare(String(b.display_name || b.email));
-            });
+        const allProfiles = Array.isArray(profiles) ? profiles : [];
+        const scoutersOnly = allProfiles.filter(p => p.role === 'scouter');
 
-            scouterSelect.innerHTML = `<option value="">-- Select Target Scouter --</option>` +
-                sorted.map(p => {
-                    const live = p.checked_in && p.active_event === State.activeEventKey;
-                    const nameLabel = p.display_name || p.email;
-                    const tags = [
-                        p.is_temp ? 'TEMP' : '',
-                        live ? 'LIVE' : ''
-                    ].filter(Boolean).join(' • ');
-                    return `<option value="${escapeHtml(p.email)}">${escapeHtml(nameLabel)}${tags ? ' [' + tags + ']' : ''}</option>`;
-                }).join('');
-        } else {
-            scouterSelect.innerHTML = `<option value="">No Active Scouters Available</option>`;
+        const sortProfiles = (list) => [...list].sort((a, b) => {
+            const aLive = (a.checked_in && a.active_event === State.activeEventKey) ? 0 : 1;
+            const bLive = (b.checked_in && b.active_event === State.activeEventKey) ? 0 : 1;
+            if (aLive !== bLive) return aLive - bLive;
+            return String(a.display_name || a.email).localeCompare(String(b.display_name || b.email));
+        });
+
+        const formatOptionLabel = (p) => {
+            const live = p.checked_in && p.active_event === State.activeEventKey;
+            const nameLabel = p.display_name || p.email;
+            const tags = [
+                p.is_temp ? 'TEMP' : (p.role && p.role !== 'scouter' ? p.role.toUpperCase() : ''),
+                live ? 'LIVE' : ''
+            ].filter(Boolean).join(' • ');
+            return `${nameLabel}${tags ? ' [' + tags + ']' : ''}`;
+        };
+
+        if (scouterSelect) {
+            if (scoutersOnly.length > 0) {
+                scouterSelect.innerHTML = `<option value="">-- Select Target Scouter --</option>` +
+                    sortProfiles(scoutersOnly).map(p => `<option value="${escapeHtml(p.email)}">${escapeHtml(formatOptionLabel(p))}</option>`).join('');
+            } else {
+                scouterSelect.innerHTML = `<option value="">No Active Scouters Available</option>`;
+            }
+        }
+
+        if (msgRecipientSelect) {
+            const prevVal = msgRecipientSelect.value || '__ALL__';
+            const optionsHTML = [
+                `<option value="__ALL__">📢 EVERYONE (All Event Users)</option>`,
+                ...sortProfiles(allProfiles).map(p => `<option value="${escapeHtml(p.email)}">👤 ${escapeHtml(formatOptionLabel(p))}</option>`)
+            ].join('');
+            msgRecipientSelect.innerHTML = optionsHTML;
+            if ([...msgRecipientSelect.options].some(o => o.value === prevVal)) {
+                msgRecipientSelect.value = prevVal;
+            }
         }
 
         const cachedTeams = JSON.parse(localStorage.getItem('cachedEventTeams') || '[]');
         const teamSelect = document.getElementById('manual-team-select');
 
-        if (cachedTeams.length > 0) {
-            const sortedTeams = cachedTeams.sort((a, b) => a - b);
-            teamSelect.innerHTML = `<option value="">-- Select Target Team --</option>` +
-                sortedTeams.map(teamNum => `<option value="${teamNum}">Team ${teamNum}</option>`).join('');
-        } else {
-            teamSelect.innerHTML = `<option value="">No Teams Cached (Sync Event first)</option>`;
+        if (teamSelect) {
+            if (cachedTeams.length > 0) {
+                const sortedTeams = cachedTeams.sort((a, b) => a - b);
+                teamSelect.innerHTML = `<option value="">-- Select Target Team --</option>` +
+                    sortedTeams.map(teamNum => `<option value="${teamNum}">Team ${teamNum}</option>`).join('');
+            } else {
+                teamSelect.innerHTML = `<option value="">No Teams Cached (Sync Event first)</option>`;
+            }
         }
     } catch (err) {
         console.error("Dropdown population error", err);
     }
+}
+
+export function toggleAdminMessageFields() {
+    const typeEl = document.getElementById('admin-msg-type');
+    const teamWrap = document.getElementById('admin-msg-team-wrap');
+    const priorityEl = document.getElementById('admin-msg-priority');
+    if (!typeEl) return;
+
+    const type = typeEl.value;
+    if (teamWrap) {
+        if (type === 'urgent_scout') teamWrap.classList.remove('hidden');
+        else teamWrap.classList.add('hidden');
+    }
+    if (priorityEl && (type === 'urgent_runner' || type === 'urgent_scout')) {
+        priorityEl.value = 'urgent';
+    }
+}
+
+export async function dispatchMessageRecord({ recipientEmail, msgType = 'message', teamNumber = null, message, priority = 'normal' }) {
+    const senderEmail = State.currentUser || 'admin@wobot';
+    const senderName = senderEmail.split('@')[0].replace(/_/g, ' ').toUpperCase();
+    const record = {
+        id: crypto.randomUUID(),
+        event_key: State.activeEventKey,
+        sender_email: senderEmail,
+        sender_name: senderName,
+        recipient_email: (!recipientEmail || recipientEmail === '__ALL__') ? null : recipientEmail,
+        msg_type: msgType,
+        team_number: teamNumber ? parseInt(teamNumber, 10) : null,
+        message: String(message || '').trim(),
+        priority: priority || 'normal',
+        status: 'active',
+        created_at: new Date().toISOString()
+    };
+
+    const { error } = await sbClient.from('admin_messages').insert([record]);
+    if (error) throw error;
+
+    broadcastRealtimeMessage('admin_message', record);
+    return record;
+}
+
+export async function sendAdminMessage() {
+    const msgType = document.getElementById('admin-msg-type')?.value || 'message';
+    const recipient = document.getElementById('admin-msg-recipient')?.value || '__ALL__';
+    const teamNumRaw = document.getElementById('admin-msg-team')?.value || '';
+    const priority = document.getElementById('admin-msg-priority')?.value || 'normal';
+    const textEl = document.getElementById('admin-msg-text');
+    let message = (textEl?.value || '').trim();
+
+    const teamNumber = parseInt(teamNumRaw, 10);
+    if (msgType === 'urgent_scout' && (isNaN(teamNumber) || teamNumber <= 0)) {
+        return showToast('Enter a valid Team # for an urgent scout/rescout task.');
+    }
+    if (!message) {
+        if (msgType === 'urgent_scout') {
+            message = `Urgently scout / retake Pit Report for Team ${teamNumber}.`;
+        } else {
+            return showToast('Please enter a message or task instruction.');
+        }
+    }
+
+    const btn = document.getElementById('admin-send-msg-btn');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerText = 'SENDING...';
+    }
+    setSyncState(true);
+
+    try {
+        const finalPriority = (msgType === 'urgent_runner' || msgType === 'urgent_scout') ? 'urgent' : priority;
+        await dispatchMessageRecord({
+            recipientEmail: recipient,
+            msgType,
+            teamNumber: msgType === 'urgent_scout' ? teamNumber : null,
+            message,
+            priority: finalPriority
+        });
+
+        if (msgType === 'urgent_scout' && recipient !== '__ALL__') {
+            await sbClient.from('scout_assignments').insert([{
+                scouter_email: recipient,
+                team_number: teamNumber,
+                event_key: State.activeEventKey,
+                completed: false,
+                is_rescout: true,
+                rescout_reason: message
+            }]);
+        }
+
+        if (textEl) textEl.value = '';
+        const teamEl = document.getElementById('admin-msg-team');
+        if (teamEl) teamEl.value = '';
+
+        showToast(recipient === '__ALL__' ? 'Alert sent to everyone!' : `Alert sent to ${recipient.split('@')[0]}!`);
+        await loadAdminSentMessages();
+        await refreshApplicationData();
+    } catch (err) {
+        showToast(`Failed to send alert: ${err.message}`);
+    } finally {
+        setSyncState(false);
+        if (btn) {
+            btn.disabled = false;
+            btn.innerText = 'SEND ALERT / TASK';
+        }
+    }
+}
+
+export async function loadAdminSentMessages() {
+    const container = document.getElementById('admin-recent-messages');
+    if (!container || !State.activeEventKey || State.activeEventKey === 'Pending...') return;
+
+    try {
+        const { data, error } = await sbClient
+            .from('admin_messages')
+            .select('*')
+            .eq('event_key', State.activeEventKey)
+            .order('created_at', { ascending: false })
+            .limit(20);
+
+        if (error) throw error;
+        const rows = Array.isArray(data) ? data : [];
+
+        if (rows.length === 0) {
+            container.innerHTML = `<div style="color:var(--text-muted); text-align:center; padding:18px; font-style:italic;">No alerts or urgent tasks sent for this event yet.</div>`;
+            return;
+        }
+
+        container.innerHTML = rows.map(m => {
+            const target = m.recipient_email ? m.recipient_email.split('@')[0].replace(/_/g, ' ').toUpperCase() : 'EVERYONE';
+            const timeStr = new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const typeBadge = m.msg_type === 'urgent_scout'
+                ? `🔄 SCOUT #${m.team_number}`
+                : (m.msg_type === 'urgent_runner' ? '🏃 URGENT RUNNER' : (m.priority === 'urgent' ? '🚨 URGENT ALERT' : '📢 MESSAGE'));
+            const isDone = m.status === 'completed';
+            const doneInfo = isDone
+                ? `<span style="color:var(--success-color); font-weight:900;">✅ DONE${m.completed_by ? ' (' + escapeHtml(m.completed_by.split('@')[0].replace(/_/g, ' ')) + ')' : ''}</span>`
+                : `<span style="color:${m.priority === 'urgent' ? 'var(--danger-color)' : 'var(--accent-color)'}; font-weight:900;">ACTIVE</span>`;
+
+            return `
+                <div style="padding:10px 12px; border-bottom:1px solid var(--border-grey); display:flex; flex-direction:column; gap:5px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:0.72rem;">
+                        <span style="font-weight:900; color:var(--accent-color);">${escapeHtml(typeBadge)} → ${escapeHtml(target)}</span>
+                        <span>${doneInfo} • ${escapeHtml(timeStr)}</span>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                        <span style="font-size:0.88rem; color:var(--text-white); font-weight:700; word-break:break-word;">${escapeHtml(m.message)}</span>
+                        <button type="button" class="sb-btn sb-btn-del" style="padding:3px 8px; font-size:0.68rem;" onclick="deleteAdminMessage('${escapeHtml(m.id)}')">✕</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    } catch (e) {
+        console.warn('[Admin] Could not load admin_messages:', e);
+    }
+}
+
+export async function deleteAdminMessage(msgId) {
+    if (!msgId) return;
+    try {
+        await sbClient.from('admin_messages').delete().eq('id', msgId);
+        broadcastRealtimeMessage('task_completed', { id: msgId, deleted: true });
+        await loadAdminSentMessages();
+        await refreshApplicationData();
+    } catch (err) {
+        showToast(`Delete failed: ${err.message}`);
+    }
+}
+
+export async function openRescoutDispatchModal(teamNum) {
+    const num = parseInt(teamNum, 10);
+    if (isNaN(num)) return;
+
+    const existing = document.getElementById('wobot-rescout-modal');
+    if (existing) existing.remove();
+
+    let scouters = [];
+    try {
+        const { data } = await sbClient
+            .from('profiles')
+            .select('email, display_name, role, is_temp, active_event, checked_in')
+            .eq('role', 'scouter');
+        scouters = Array.isArray(data) ? data : [];
+    } catch (e) {}
+
+    scouters.sort((a, b) => {
+        const aLive = (a.checked_in && a.active_event === State.activeEventKey) ? 0 : 1;
+        const bLive = (b.checked_in && b.active_event === State.activeEventKey) ? 0 : 1;
+        if (aLive !== bLive) return aLive - bLive;
+        return String(a.display_name || a.email).localeCompare(String(b.display_name || b.email));
+    });
+
+    const modal = document.createElement('div');
+    modal.id = 'wobot-rescout-modal';
+    modal.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:99999; display:flex; align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(4px);';
+
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.style.cssText = 'max-width:460px; width:100%; background:var(--card-grey); border:2px solid var(--accent-color); border-radius:12px; padding:22px; color:var(--text-white); margin-bottom:0;';
+
+    card.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <span style="font-weight:950; font-size:1.15rem; color:var(--accent-color);">🔄 DISPATCH RESCOUT: TEAM ${num}</span>
+            <button type="button" id="rescout-modal-close" style="background:transparent; border:1px solid var(--border-grey); color:var(--text-white); border-radius:6px; padding:4px 10px; cursor:pointer; font-weight:bold;">✕</button>
+        </div>
+        <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:14px;">
+            Flag Team ${num} for a fresh Pit Report / Photo. This puts Team ${num} back on the scouter queue and turns its Pit Map tile amber.
+        </p>
+        <div style="display:flex; flex-direction:column; gap:12px;">
+            <div style="display:flex; flex-direction:column; gap:6px;">
+                <label style="font-size:0.75rem; font-weight:900; color:var(--text-muted); text-transform:uppercase;">Assign To</label>
+                <select id="rescout-target-select" style="width:100%; padding:11px; border-radius:8px; border:1px solid var(--border-light); background:var(--field-bg); color:var(--text-white); font-size:0.95rem;">
+                    <option value="__ALL__">📢 URGENT BROADCAST (Anyone Available)</option>
+                    ${scouters.map(p => {
+                        const live = p.checked_in && p.active_event === State.activeEventKey;
+                        const label = `${p.display_name || p.email}${p.is_temp ? ' [TEMP]' : ''}${live ? ' [LIVE]' : ''}`;
+                        return `<option value="${escapeHtml(p.email)}">👤 ${escapeHtml(label)}</option>`;
+                    }).join('')}
+                </select>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="sb-btn" onclick="document.getElementById('rescout-reason-input').value='Blurry / missing robot photo'">Bad Photo</button>
+                <button type="button" class="sb-btn" onclick="document.getElementById('rescout-reason-input').value='Incomplete / lazy pit notes'">Incomplete Notes</button>
+                <button type="button" class="sb-btn" onclick="document.getElementById('rescout-reason-input').value='Verify mechanism & capacity'">Verify Specs</button>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+                <label style="font-size:0.75rem; font-weight:900; color:var(--text-muted); text-transform:uppercase;">Reason / Instructions</label>
+                <input type="text" id="rescout-reason-input" value="Retake photo & verify specs" style="width:100%; padding:11px; border-radius:8px; border:1px solid var(--border-light); background:var(--field-bg); color:var(--text-white); font-size:0.95rem;" />
+            </div>
+            <button type="button" id="rescout-submit-btn" class="submit-btn" style="padding:14px; font-size:0.9rem; background:var(--accent-color); color:#000;">SEND RESCOUT TASK</button>
+        </div>
+    `;
+
+    modal.appendChild(card);
+    document.body.appendChild(modal);
+
+    document.getElementById('rescout-modal-close').onclick = () => modal.remove();
+    modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+
+    document.getElementById('rescout-submit-btn').onclick = async () => {
+        const target = document.getElementById('rescout-target-select').value;
+        const reason = (document.getElementById('rescout-reason-input').value || '').trim() || `Rescout Team ${num}`;
+        const btn = document.getElementById('rescout-submit-btn');
+        btn.disabled = true;
+        btn.innerText = 'DISPATCHING...';
+        setSyncState(true);
+        try {
+            if (target !== '__ALL__') {
+                const { error } = await sbClient.from('scout_assignments').insert([{
+                    scouter_email: target,
+                    team_number: num,
+                    event_key: State.activeEventKey,
+                    completed: false,
+                    is_rescout: true,
+                    rescout_reason: reason
+                }]);
+                if (error) throw error;
+            }
+            await dispatchMessageRecord({
+                recipientEmail: target,
+                msgType: 'urgent_scout',
+                teamNumber: num,
+                message: `RESCOUT TEAM ${num}: ${reason}`,
+                priority: 'urgent'
+            });
+            showToast(`Rescout dispatched for Team ${num}!`);
+            modal.remove();
+            await refreshApplicationData();
+        } catch (err) {
+            showToast(`Rescout dispatch failed: ${err.message}`);
+            btn.disabled = false;
+            btn.innerText = 'SEND RESCOUT TASK';
+        } finally {
+            setSyncState(false);
+        }
+    };
 }
 
 export async function loadUserAdminTable() {

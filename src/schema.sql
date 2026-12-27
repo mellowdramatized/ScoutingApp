@@ -85,15 +85,20 @@ VALUES (
 )
 ON CONFLICT (season) DO NOTHING;
 
--- 3. SCOUT ASSIGNMENTS TABLE (Pending/Completed Team Assignments)
+-- 3. SCOUT ASSIGNMENTS TABLE (Pending/Completed Team Assignments & Rescouts)
 CREATE TABLE IF NOT EXISTS public.scout_assignments (
     id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
     scouter_email text NOT NULL,
     team_number integer NOT NULL,
     event_key text NOT NULL,
     completed boolean DEFAULT false NOT NULL,
+    is_rescout boolean DEFAULT false NOT NULL,
+    rescout_reason text,
     created_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT NULL
 );
+
+ALTER TABLE public.scout_assignments ADD COLUMN IF NOT EXISTS is_rescout boolean DEFAULT false NOT NULL;
+ALTER TABLE public.scout_assignments ADD COLUMN IF NOT EXISTS rescout_reason text;
 
 -- 4. PIT SCOUTING TABLE (Core year-agnostic payload + jsonb custom_data)
 CREATE TABLE IF NOT EXISTS public.pit_scouting (
@@ -324,3 +329,40 @@ CREATE POLICY "Allow public read access to partner_tokens" ON public.partner_tok
 
 DROP POLICY IF EXISTS "Allow authenticated insert to partner_tokens" ON public.partner_tokens;
 CREATE POLICY "Allow authenticated insert to partner_tokens" ON public.partner_tokens FOR INSERT TO authenticated WITH CHECK (true);
+
+-- 8. ADMIN BROADCASTS, DIRECT MESSAGES & URGENT TASKS
+CREATE TABLE IF NOT EXISTS public.admin_messages (
+    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    event_key text NOT NULL,
+    sender_email text NOT NULL,
+    sender_name text,
+    recipient_email text,
+    msg_type text DEFAULT 'message'::text NOT NULL,
+    team_number integer,
+    message text NOT NULL,
+    priority text DEFAULT 'normal'::text NOT NULL,
+    status text DEFAULT 'active'::text NOT NULL,
+    completed_by text,
+    completed_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.admin_messages ADD COLUMN IF NOT EXISTS msg_type text DEFAULT 'message'::text NOT NULL;
+ALTER TABLE public.admin_messages ADD COLUMN IF NOT EXISTS team_number integer;
+ALTER TABLE public.admin_messages ADD COLUMN IF NOT EXISTS status text DEFAULT 'active'::text NOT NULL;
+ALTER TABLE public.admin_messages ADD COLUMN IF NOT EXISTS completed_by text;
+ALTER TABLE public.admin_messages ADD COLUMN IF NOT EXISTS completed_at timestamp with time zone;
+
+CREATE INDEX IF NOT EXISTS idx_admin_messages_event_created ON public.admin_messages (event_key, created_at DESC);
+
+ALTER TABLE public.admin_messages ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow public read access to admin_messages" ON public.admin_messages;
+CREATE POLICY "Allow public read access to admin_messages" ON public.admin_messages FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Allow authenticated write access to admin_messages" ON public.admin_messages;
+CREATE POLICY "Allow authenticated write access to admin_messages" ON public.admin_messages FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
+DO $$ BEGIN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.admin_messages;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;

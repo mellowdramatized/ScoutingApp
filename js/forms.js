@@ -286,6 +286,18 @@ export function handlePitTeamInput(rawValue) {
             teamNameInput.dataset.autofilled = '';
         }
     }
+    const num = parseInt(rawValue, 10);
+    const noticeEl = document.getElementById('pit-rescout-notice');
+    const pendingRescout = !isNaN(num) ? State.pendingRescoutTeams?.[num] : null;
+    if (noticeEl) {
+        if (pendingRescout) {
+            noticeEl.classList.remove('hidden');
+            noticeEl.innerHTML = `🔄 RESCOUTING TEAM ${num}${name ? ' (' + escapeHtml(name) + ')' : ''}${pendingRescout.reason ? ' — Reason: ' + escapeHtml(pendingRescout.reason) : ''}`;
+        } else {
+            noticeEl.classList.add('hidden');
+            noticeEl.innerText = '';
+        }
+    }
     updateNextTeamBanner();
 }
 
@@ -312,6 +324,7 @@ export async function handleScoutSubmit(event) {
         event.target.reset();
         const teamNameEl = document.getElementById('f-teamname');
         if (teamNameEl) teamNameEl.dataset.autofilled = '';
+        document.getElementById('pit-rescout-notice')?.classList.add('hidden');
         renderDynamicPitFields(getActiveConfig());
         document.getElementById('f-photo-base64').value = "";
         await renderActiveAssignments();
@@ -336,6 +349,7 @@ export async function handleScoutSubmit(event) {
         event.target.reset();
         const teamNameEl = document.getElementById('f-teamname');
         if (teamNameEl) teamNameEl.dataset.autofilled = '';
+        document.getElementById('pit-rescout-notice')?.classList.add('hidden');
         renderDynamicPitFields(getActiveConfig());
         document.getElementById('f-photo-base64').value = "";
         document.getElementById('robot-photo-preview').classList.add('hidden');
@@ -558,7 +572,31 @@ export async function processPayloadUpload(payload) {
     if (dbError) throw dbError;
 
     if (table === 'pit_scouting') {
-        await sbClient.from('scout_assignments').update({ completed: true }).eq('scouter_email', dataToInsert.scouter_name).eq('team_number', dataToInsert.team_number).eq('event_key', dataToInsert.event_key);
+        const teamNum = parseInt(dataToInsert.team_number, 10);
+        await sbClient.from('scout_assignments')
+            .update({ completed: true })
+            .eq('scouter_email', dataToInsert.scouter_name)
+            .eq('team_number', teamNum)
+            .eq('event_key', dataToInsert.event_key);
+
+        // Also clear any open rescout assignments or urgent_scout tasks for this team
+        await sbClient.from('scout_assignments')
+            .update({ completed: true })
+            .eq('team_number', teamNum)
+            .eq('event_key', dataToInsert.event_key)
+            .eq('is_rescout', true)
+            .eq('completed', false);
+
+        await sbClient.from('admin_messages')
+            .update({
+                status: 'completed',
+                completed_by: dataToInsert.scouter_name,
+                completed_at: new Date().toISOString()
+            })
+            .eq('event_key', dataToInsert.event_key)
+            .eq('msg_type', 'urgent_scout')
+            .eq('team_number', teamNum)
+            .eq('status', 'active');
     }
 }
 
