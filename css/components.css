@@ -1117,6 +1117,45 @@
     align-items: center;
 }
 
+.admin-subnav {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 28px;
+    border-bottom: 2px solid var(--border-grey);
+    padding-bottom: 6px;
+}
+
+.admin-two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    align-items: start;
+}
+
+.admin-two-col > * {
+    min-width: 0;
+}
+
+@media (max-width: 1024px) {
+    .admin-two-col {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+}
+
+@media (max-width: 768px) {
+    .admin-subnav {
+        gap: 6px;
+        margin-bottom: 18px;
+    }
+
+    .admin-subnav .sub-nav-btn {
+        font-size: 0.82rem;
+        padding: 8px 12px;
+    }
+}
+
 @media (max-width: 768px) {
     .broadcast-alert {
         flex-direction: column;

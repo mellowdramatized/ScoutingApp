@@ -1,7 +1,7 @@
 import { APP_CONFIG, DEFAULT_SEASON_CONFIG, escapeHtml, getCachedSeasonConfig, loadSeasonConfig, calculateMatchPointsFromConfig, urlBase64ToUint8Array } from './config.js';
 import { State } from './state.js';
 import { sbClient, apiFetchStatbotics, apiFetchTBA, getNexusPitLayout, startTelemetrySession } from './api.js';
-import { applyTeamBranding, showToast, toggleTheme, togglePasswordVisibility, switchView, switchDetailTab } from './ui.js';
+import { applyTeamBranding, showToast, toggleTheme, togglePasswordVisibility, switchView, switchDetailTab, switchAdminTab } from './ui.js';
 import { TEMP_SCOUTER_STORAGE_KEY, setSyncState, updateConnectionUI, checkConnection, switchAuthMode, handleQuickJoin, signInAnonymousTempScouter, checkInUserProfile, handleAuth, handleLogout, bootApplication, showAuthScreen, launchSecureSession } from './auth.js';
 import { renderDynamicMatchForm, renderDynamicPitFields, adjustMatchCounter, updateMatchScorePreview, handlePitTeamInput, handleMatchTeamInput, getPitFormData, saveDraft, handleScoutSubmit, getMatchFormData, resetMatchForm, handleMatchScoutSubmit, compressImage, previewRobotImage, saveToOfflineQueue, dataURItoBlob, processPayloadUpload, uploadOfflineData, startDictation, resetDictationBtn } from './forms.js';
 import * as DraftModule from './draft.js';
@@ -1928,6 +1928,7 @@ window.toggleTheme = toggleTheme;
 window.togglePasswordVisibility = togglePasswordVisibility;
 window.switchView = switchView;
 window.switchDetailTab = switchDetailTab;
+window.switchAdminTab = switchAdminTab;
 window.setSyncState = setSyncState;
 window.updateConnectionUI = updateConnectionUI;
 window.checkConnection = checkConnection;

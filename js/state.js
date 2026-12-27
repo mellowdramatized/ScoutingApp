@@ -29,4 +29,5 @@ export const State = {
     dnpList: [],
     currentPitMap: [],
     currentNavContext: 'root',
+    activeAdminTab: 'dispatch',
 };

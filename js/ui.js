@@ -128,11 +128,37 @@ export function switchView(targetId) {
         if (container.innerHTML.trim() === '') loadTeamSchedule();
     }
     if (targetId === 'view-admin') {
+        switchAdminTab(State.activeAdminTab || 'dispatch');
         initSeasonBuilder();
         renderAdminScouterPool();
         toggleAdminMessageFields();
         loadAdminSentMessages();
-        if (State.currentUserRole === 'owner') loadUserAdminTable();
+    }
+}
+
+export function switchAdminTab(tabName) {
+    const validTabs = ['dispatch', 'broadcasts', 'season', 'tools'];
+    const target = validTabs.includes(tabName) ? tabName : 'dispatch';
+    State.activeAdminTab = target;
+
+    document.querySelectorAll('#view-admin .admin-tab-pane').forEach(el => el.classList.add('hidden'));
+    document.querySelectorAll('#view-admin .admin-subnav .sub-nav-btn').forEach(btn => btn.classList.remove('active'));
+
+    document.getElementById(`admin-tab-${target}`)?.classList.remove('hidden');
+    document.getElementById(`admin-tab-btn-${target}`)?.classList.add('active');
+
+    if (target === 'dispatch') {
+        renderAdminScouterPool();
+    } else if (target === 'broadcasts') {
+        toggleAdminMessageFields();
+        loadAdminSentMessages();
+    } else if (target === 'season') {
+        initSeasonBuilder();
+    } else if (target === 'tools' && State.currentUserRole === 'owner') {
+        loadUserAdminTable();
+        setTimeout(() => {
+            if (State.adminTableInstance) State.adminTableInstance.redraw(true);
+        }, 50);
     }
 }
 

@@ -686,170 +686,187 @@
         <div id="view-admin" class="view-section hidden">
             <h1>Admin Dashboard</h1>
 
-            <div class="dashboard-grid" style="grid-template-columns: 1fr 1fr; margin-bottom: 30px;">
-                <div class="card" style="border-top: 4px solid var(--primary-color);">
-                    <h2 class="sub-title" style="color: var(--primary-color);">Scouting Leaderboard</h2>
-                    <p style="color:var(--text-muted); font-size: 0.85rem; margin-bottom: 15px;">Most pits successfully
-                        scouted at the current event.</p>
-                    <div id="admin-leaderboard" class="admin-scroll-box"></div>
-                </div>
-                <div class="card" style="border-top: 4px solid var(--accent-color);">
-                    <h2 class="sub-title" style="color: var(--accent-color);">Active Assignments</h2>
-                    <p style="color:var(--text-muted); font-size: 0.85rem; margin-bottom: 15px;">Pending tasks assigned
-                        across the scouter pool.</p>
-                    <div id="admin-pending-assignments" class="admin-scroll-box"></div>
-                </div>
+            <div class="admin-subnav">
+                <button type="button" class="sub-nav-btn active" id="admin-tab-btn-dispatch" onclick="switchAdminTab('dispatch')">📋 Dispatch &amp; Overview</button>
+                <button type="button" class="sub-nav-btn" id="admin-tab-btn-broadcasts" onclick="switchAdminTab('broadcasts')">📢 Broadcasts &amp; Urgent Tasks</button>
+                <button type="button" class="sub-nav-btn" id="admin-tab-btn-season" onclick="switchAdminTab('season')">🧩 Event &amp; Season Builder</button>
+                <button type="button" class="sub-nav-btn" id="admin-tab-btn-tools" onclick="switchAdminTab('tools')">🛠️ Tools, Export &amp; Roles</button>
             </div>
 
-            <div class="card" style="border: 2px solid var(--accent-color);">
-                <h2 class="sub-title" style="color: var(--accent-color);">Event Settings</h2>
-                <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 15px;">Set the active competition.
-                    This updates TBA rosters, Statbotics EPA data, and internal databases.</p>
-                <div style="display:flex; gap:15px; align-items:flex-end; flex-wrap: wrap;">
-                    <div style="flex:1; min-width: 250px;">
-                        <label
-                            style="color:var(--accent-color); font-weight:900; font-size:0.8rem; text-transform:uppercase;">TBA/Statbotics
-                            Event Key</label>
-                        <input type="text" id="admin-event-input" placeholder="e.g. 2026micmp"
-                            style="width:100%; padding:15px; border-radius:8px; border:1px solid var(--border-grey); background:var(--field-bg); color:var(--text-white); font-size:1.1rem; margin-top:5px;">
+            <div id="admin-tab-dispatch" class="admin-tab-pane">
+                <div class="admin-two-col" style="margin-bottom: 24px;">
+                    <div class="card" style="border-top: 4px solid var(--primary-color); margin-bottom: 0;">
+                        <h2 class="sub-title" style="color: var(--primary-color);">Scouting Leaderboard</h2>
+                        <p style="color:var(--text-muted); font-size: 0.85rem; margin-bottom: 15px;">Most pits successfully
+                            scouted at the current event.</p>
+                        <div id="admin-leaderboard" class="admin-scroll-box"></div>
                     </div>
-                    <button onclick="setGlobalEvent()" class="submit-btn"
-                        style="background:var(--accent-color); color:black; width:auto; padding:15px 35px; font-size: 0.9rem;">SET
-                        EVENT & SYNC DATA</button>
-                </div>
-            </div>
-
-            <div class="card" id="season-builder-card" style="border: 2px solid var(--admin-color); margin-bottom: 30px;">
-                <h2 class="sub-title" style="color: var(--admin-color);">Season Builder</h2>
-                <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">Configure game pieces,
-                    scoring locations, endgame options, ranking points, and custom pit fields for any FRC season
-                    without code or SQL edits.</p>
-                <div id="season-builder-container"></div>
-            </div>
-
-            <div class="dashboard-grid" style="grid-template-columns: 1fr 1fr; margin-bottom: 30px;">
-                <div class="card">
-                    <h2 class="sub-title">Generate Alliance Partner Link</h2>
-                    <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">Generate a secure, temporary link (valid for 4 hours) to share your dashboard with alliance partners.</p>
-                    <button onclick="generatePartnerLink().then(url => { if(url) { navigator.clipboard.writeText(url); alert('Partner link copied to clipboard!'); } })" class="submit-btn" style="background:var(--success-color); width:100%; padding:18px 25px; font-size: 0.9rem;">GENERATE & COPY LINK</button>
-                </div>
-                <div class="card">
-                    <h2 class="sub-title">Auto-Assign Teams</h2>
-                    <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 15px;">Automatically balance
-                        un-scouted teams across active checked-in scouters (including Temp & Quick-Join scouters).</p>
-                    <div id="admin-scouter-pool" style="margin-bottom: 16px;"></div>
-                    <button onclick="autoAssign()" class="submit-btn"
-                        style="background:var(--success-color); width:100%; padding:18px 25px; font-size: 0.9rem;">AUTO-BALANCE
-                        ROSTER</button>
-                </div>
-                <div class="card">
-                    <h2 class="sub-title">Manual Team Assignment</h2>
-                    <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">Directly assign a
-                        specific team to a chosen scouter, or flag an already-scouted team for a rescout.</p>
-                    <div style="display:flex; flex-direction:column; gap:10px;">
-                        <select id="manual-scout-select"
-                            style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--border-light); background:var(--field-bg); color:var(--text-white); font-size:1rem;">
-                            <option value="">Loading Scouters...</option>
-                        </select>
-                        <select id="manual-team-select"
-                            style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--border-light); background:var(--field-bg); color:var(--text-white); font-size:1rem;">
-                            <option value="">Loading Event Teams...</option>
-                        </select>
-                        <div class="tag-checkbox-wrapper" style="padding:10px 12px;">
-                            <input type="checkbox" id="manual-is-rescout">
-                            <label for="manual-is-rescout" style="font-size:0.85rem;">🔄 Flag as <strong>Rescout</strong> (re-queues even if already scouted)</label>
-                        </div>
-                        <input type="text" id="manual-rescout-reason" placeholder="Optional reason (e.g. Blurry photo, incomplete specs)"
-                            style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border-grey); background:var(--field-bg); color:var(--text-white); font-size:0.9rem;">
-                        <button onclick="manualAssign()" class="submit-btn"
-                            style="background:var(--border-light); border: 1px solid var(--border-grey); width:100%; padding:15px 25px; font-size: 0.9rem; margin-top:5px;">DIRECT
-                            ASSIGN TEAM</button>
+                    <div class="card" style="border-top: 4px solid var(--accent-color); margin-bottom: 0;">
+                        <h2 class="sub-title" style="color: var(--accent-color);">Active Assignments</h2>
+                        <p style="color:var(--text-muted); font-size: 0.85rem; margin-bottom: 15px;">Pending tasks assigned
+                            across the scouter pool.</p>
+                        <div id="admin-pending-assignments" class="admin-scroll-box"></div>
                     </div>
                 </div>
-            </div>
 
-            <div class="card" style="border: 2px solid var(--primary-color); margin-bottom: 30px;">
-                <h2 class="sub-title" style="color: var(--primary-color);">Broadcasts, Direct Alerts &amp; Urgent Tasks</h2>
-                <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 18px;">Send instant alerts to everyone or a specific person, or dispatch an urgent runner / team-scout task with mobile notifications.</p>
-                <div class="dashboard-grid" style="grid-template-columns: 1fr 1fr; gap: 20px;">
-                    <div style="display:flex; flex-direction:column; gap:12px;">
-                        <div style="display:flex; flex-direction:column; gap:6px;">
-                            <label style="font-size:0.75rem; font-weight:900; color:var(--text-muted); text-transform:uppercase;">Message / Task Type</label>
-                            <select id="admin-msg-type" onchange="toggleAdminMessageFields()"
-                                style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--border-light); background:var(--field-bg); color:var(--text-white); font-size:0.95rem;">
-                                <option value="message">📢 Broadcast / Direct Message</option>
-                                <option value="urgent_runner">🚨 Urgent Task — Bring Something / Pit Runner</option>
-                                <option value="urgent_scout">🚨 Urgent Task — Urgently Scout / Rescout Team</option>
+                <div class="admin-two-col" style="margin-bottom: 24px;">
+                    <div class="card" style="margin-bottom: 0;">
+                        <h2 class="sub-title">Auto-Assign Teams</h2>
+                        <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 15px;">Automatically balance
+                            un-scouted teams across active checked-in scouters (including Temp &amp; Quick-Join scouters).</p>
+                        <div id="admin-scouter-pool" style="margin-bottom: 16px;"></div>
+                        <button onclick="autoAssign()" class="submit-btn"
+                            style="background:var(--success-color); width:100%; padding:18px 25px; font-size: 0.9rem;">AUTO-BALANCE
+                            ROSTER</button>
+                    </div>
+                    <div class="card" style="margin-bottom: 0;">
+                        <h2 class="sub-title">Manual Team Assignment</h2>
+                        <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">Directly assign a
+                            specific team to a chosen scouter, or flag an already-scouted team for a rescout.</p>
+                        <div style="display:flex; flex-direction:column; gap:10px;">
+                            <select id="manual-scout-select"
+                                style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--border-light); background:var(--field-bg); color:var(--text-white); font-size:1rem;">
+                                <option value="">Loading Scouters...</option>
                             </select>
-                        </div>
-                        <div style="display:flex; flex-direction:column; gap:6px;">
-                            <label style="font-size:0.75rem; font-weight:900; color:var(--text-muted); text-transform:uppercase;">Recipient</label>
-                            <select id="admin-msg-recipient"
-                                style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--border-light); background:var(--field-bg); color:var(--text-white); font-size:0.95rem;">
-                                <option value="__ALL__">📢 EVERYONE (All Event Users)</option>
+                            <select id="manual-team-select"
+                                style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--border-light); background:var(--field-bg); color:var(--text-white); font-size:1rem;">
+                                <option value="">Loading Event Teams...</option>
                             </select>
+                            <div class="tag-checkbox-wrapper" style="padding:10px 12px;">
+                                <input type="checkbox" id="manual-is-rescout">
+                                <label for="manual-is-rescout" style="font-size:0.85rem;">🔄 Flag as <strong>Rescout</strong> (re-queues even if already scouted)</label>
+                            </div>
+                            <input type="text" id="manual-rescout-reason" placeholder="Optional reason (e.g. Blurry photo, incomplete specs)"
+                                style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border-grey); background:var(--field-bg); color:var(--text-white); font-size:0.9rem;">
+                            <button onclick="manualAssign()" class="submit-btn"
+                                style="background:var(--border-light); border: 1px solid var(--border-grey); width:100%; padding:15px 25px; font-size: 0.9rem; margin-top:5px;">DIRECT
+                                ASSIGN TEAM</button>
                         </div>
-                        <div id="admin-msg-team-wrap" class="hidden" style="display:flex; flex-direction:column; gap:6px;">
-                            <label style="font-size:0.75rem; font-weight:900; color:var(--accent-color); text-transform:uppercase;">Target Team #</label>
-                            <input type="number" id="admin-msg-team" list="event-team-options" placeholder="e.g. 141"
-                                style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--accent-color); background:var(--field-bg); color:var(--text-white); font-size:1rem;">
-                        </div>
-                        <div id="admin-msg-priority-wrap" style="display:flex; flex-direction:column; gap:6px;">
-                            <label style="font-size:0.75rem; font-weight:900; color:var(--text-muted); text-transform:uppercase;">Priority</label>
-                            <select id="admin-msg-priority"
-                                style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--border-light); background:var(--field-bg); color:var(--text-white); font-size:0.95rem;">
-                                <option value="normal">Normal Alert</option>
-                                <option value="urgent">🚨 Urgent (Red Banner + Mobile Push/Vibrate)</option>
-                            </select>
-                        </div>
-                        <div style="display:flex; flex-direction:column; gap:6px;">
-                            <label style="font-size:0.75rem; font-weight:900; color:var(--text-muted); text-transform:uppercase;">Message / Task Instructions</label>
-                            <textarea id="admin-msg-text" rows="3" placeholder="e.g. Bring a charged 12V battery to queuing! / Retake photo for Team 141"
-                                style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--border-light); background:var(--field-bg); color:var(--text-white); font-size:0.95rem; font-family:inherit;"></textarea>
-                        </div>
-                        <button type="button" id="admin-send-msg-btn" onclick="sendAdminMessage()" class="submit-btn" style="padding:14px 20px; font-size:0.9rem;">SEND ALERT / TASK</button>
                     </div>
-                    <div style="display:flex; flex-direction:column; gap:8px;">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="font-size:0.75rem; font-weight:900; color:var(--text-muted); text-transform:uppercase;">Recent Alerts &amp; Task Status</span>
-                            <button type="button" class="sb-btn" style="padding:4px 10px; font-size:0.7rem;" onclick="loadAdminSentMessages()">REFRESH</button>
+                </div>
+
+                <div class="card" style="border: 2px solid var(--danger-color); margin-bottom: 0;">
+                    <h2 class="sub-title" style="color: var(--danger-color);">Danger Zone: Wipe Assignments</h2>
+                    <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">Permanently delete all
+                        active and completed scouting assignments for the current event.</p>
+                    <button onclick="wipeAssignments()" class="submit-btn"
+                        style="background:var(--danger-color); width:auto; padding:15px 35px; font-size: 0.9rem;">WIPE EVENT
+                        ASSIGNMENTS</button>
+                </div>
+            </div>
+
+            <div id="admin-tab-broadcasts" class="admin-tab-pane hidden">
+                <div class="card" style="border: 2px solid var(--primary-color); margin-bottom: 0;">
+                    <h2 class="sub-title" style="color: var(--primary-color);">Broadcasts, Direct Alerts &amp; Urgent Tasks</h2>
+                    <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 18px;">Send instant alerts to everyone or a specific person, or dispatch an urgent runner / team-scout task with mobile notifications.</p>
+                    <div class="admin-two-col">
+                        <div style="display:flex; flex-direction:column; gap:12px;">
+                            <div style="display:flex; flex-direction:column; gap:6px;">
+                                <label style="font-size:0.75rem; font-weight:900; color:var(--text-muted); text-transform:uppercase;">Message / Task Type</label>
+                                <select id="admin-msg-type" onchange="toggleAdminMessageFields()"
+                                    style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--border-light); background:var(--field-bg); color:var(--text-white); font-size:0.95rem;">
+                                    <option value="message">📢 Broadcast / Direct Message</option>
+                                    <option value="urgent_runner">🚨 Urgent Task — Bring Something / Pit Runner</option>
+                                    <option value="urgent_scout">🚨 Urgent Task — Urgently Scout / Rescout Team</option>
+                                </select>
+                            </div>
+                            <div style="display:flex; flex-direction:column; gap:6px;">
+                                <label style="font-size:0.75rem; font-weight:900; color:var(--text-muted); text-transform:uppercase;">Recipient</label>
+                                <select id="admin-msg-recipient"
+                                    style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--border-light); background:var(--field-bg); color:var(--text-white); font-size:0.95rem;">
+                                    <option value="__ALL__">📢 EVERYONE (All Event Users)</option>
+                                </select>
+                            </div>
+                            <div id="admin-msg-team-wrap" class="hidden" style="display:flex; flex-direction:column; gap:6px;">
+                                <label style="font-size:0.75rem; font-weight:900; color:var(--accent-color); text-transform:uppercase;">Target Team #</label>
+                                <input type="number" id="admin-msg-team" list="event-team-options" placeholder="e.g. 141"
+                                    style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--accent-color); background:var(--field-bg); color:var(--text-white); font-size:1rem;">
+                            </div>
+                            <div id="admin-msg-priority-wrap" style="display:flex; flex-direction:column; gap:6px;">
+                                <label style="font-size:0.75rem; font-weight:900; color:var(--text-muted); text-transform:uppercase;">Priority</label>
+                                <select id="admin-msg-priority"
+                                    style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--border-light); background:var(--field-bg); color:var(--text-white); font-size:0.95rem;">
+                                    <option value="normal">Normal Alert</option>
+                                    <option value="urgent">🚨 Urgent (Red Banner + Mobile Push/Vibrate)</option>
+                                </select>
+                            </div>
+                            <div style="display:flex; flex-direction:column; gap:6px;">
+                                <label style="font-size:0.75rem; font-weight:900; color:var(--text-muted); text-transform:uppercase;">Message / Task Instructions</label>
+                                <textarea id="admin-msg-text" rows="3" placeholder="e.g. Bring a charged 12V battery to queuing! / Retake photo for Team 141"
+                                    style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--border-light); background:var(--field-bg); color:var(--text-white); font-size:0.95rem; font-family:inherit;"></textarea>
+                            </div>
+                            <button type="button" id="admin-send-msg-btn" onclick="sendAdminMessage()" class="submit-btn" style="padding:14px 20px; font-size:0.9rem;">SEND ALERT / TASK</button>
                         </div>
-                        <div id="admin-recent-messages" class="admin-scroll-box" style="max-height:360px;"></div>
+                        <div style="display:flex; flex-direction:column; gap:8px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <span style="font-size:0.75rem; font-weight:900; color:var(--text-muted); text-transform:uppercase;">Recent Alerts &amp; Task Status</span>
+                                <button type="button" class="sb-btn" style="padding:4px 10px; font-size:0.7rem;" onclick="loadAdminSentMessages()">REFRESH</button>
+                            </div>
+                            <div id="admin-recent-messages" class="admin-scroll-box" style="max-height:380px;"></div>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <div class="card" style="border: 2px solid var(--accent-color); margin-bottom: 30px;">
-                <h2 class="sub-title" style="color: var(--accent-color);">Draft Board Overrides</h2>
-                <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">Automatically blacklist teams with 2+ breakdowns.</p>
-                <button onclick="runAutoDNP()" class="submit-btn" style="background:var(--accent-color); color:black; width:auto; padding:15px 35px; font-size: 0.9rem;">RUN AUTO DNP RULESET</button>
+            <div id="admin-tab-season" class="admin-tab-pane hidden">
+                <div class="card" style="border: 2px solid var(--accent-color);">
+                    <h2 class="sub-title" style="color: var(--accent-color);">Event Settings</h2>
+                    <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 15px;">Set the active competition.
+                        This updates TBA rosters, Statbotics EPA data, and internal databases.</p>
+                    <div style="display:flex; gap:15px; align-items:flex-end; flex-wrap: wrap;">
+                        <div style="flex:1; min-width: 250px;">
+                            <label
+                                style="color:var(--accent-color); font-weight:900; font-size:0.8rem; text-transform:uppercase;">TBA/Statbotics
+                                Event Key</label>
+                            <input type="text" id="admin-event-input" placeholder="e.g. 2026micmp"
+                                style="width:100%; padding:15px; border-radius:8px; border:1px solid var(--border-grey); background:var(--field-bg); color:var(--text-white); font-size:1.1rem; margin-top:5px;">
+                        </div>
+                        <button onclick="setGlobalEvent()" class="submit-btn"
+                            style="background:var(--accent-color); color:black; width:auto; padding:15px 35px; font-size: 0.9rem;">SET
+                            EVENT &amp; SYNC DATA</button>
+                    </div>
+                </div>
+
+                <div class="card" id="season-builder-card" style="border: 2px solid var(--admin-color); margin-bottom: 0;">
+                    <h2 class="sub-title" style="color: var(--admin-color);">Season Builder</h2>
+                    <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">Configure game pieces,
+                        scoring locations, endgame options, ranking points, and custom pit fields for any FRC season
+                        without code or SQL edits.</p>
+                    <div id="season-builder-container"></div>
+                </div>
             </div>
 
-            <div class="card" style="border: 2px solid var(--danger-color); margin-bottom: 30px;">
-                <h2 class="sub-title" style="color: var(--danger-color);">Danger Zone: Wipe Assignments</h2>
-                <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">Permanently delete all
-                    active and completed scouting assignments for the current event.</p>
-                <button onclick="wipeAssignments()" class="submit-btn"
-                    style="background:var(--danger-color); width:auto; padding:15px 35px; font-size: 0.9rem;">WIPE EVENT
-                    ASSIGNMENTS</button>
-            </div>
+            <div id="admin-tab-tools" class="admin-tab-pane hidden">
+                <div class="admin-two-col" style="margin-bottom: 24px;">
+                    <div class="card" style="margin-bottom: 0;">
+                        <h2 class="sub-title">Generate Alliance Partner Link</h2>
+                        <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">Generate a secure, temporary link (valid for 4 hours) to share your dashboard with alliance partners.</p>
+                        <button onclick="generatePartnerLink().then(url => { if(url) { navigator.clipboard.writeText(url); alert('Partner link copied to clipboard!'); } })" class="submit-btn" style="background:var(--success-color); width:100%; padding:18px 25px; font-size: 0.9rem;">GENERATE &amp; COPY LINK</button>
+                    </div>
+                    <div class="card" style="border: 2px solid var(--accent-color); margin-bottom: 0;">
+                        <h2 class="sub-title" style="color: var(--accent-color);">Draft Board Overrides</h2>
+                        <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">Automatically blacklist teams with 2+ breakdowns.</p>
+                        <button onclick="runAutoDNP()" class="submit-btn" style="background:var(--accent-color); color:black; width:100%; padding:18px 25px; font-size: 0.9rem;">RUN AUTO DNP RULESET</button>
+                    </div>
+                </div>
 
-            <div class="card" style="border: 2px solid var(--success-color);">
-                <h2 class="sub-title" style="color: var(--success-color);">Smart Data Export</h2>
-                <p style="color:var(--text-muted); font-size: 0.9rem; margin-bottom: 15px;">Generates a CSV by merging
-                    the <strong>Statbotics API</strong> data with all current <strong>Pit Scouting</strong> entries.</p>
-                <button onclick="exportMergedStatboticsData()" class="submit-btn"
-                    style="background:var(--success-color); width:auto; padding:12px 25px;">GENERATE MERGED CSV</button>
-            </div>
+                <div class="card" style="border: 2px solid var(--success-color); margin-bottom: 24px;">
+                    <h2 class="sub-title" style="color: var(--success-color);">Smart Data Export</h2>
+                    <p style="color:var(--text-muted); font-size: 0.9rem; margin-bottom: 15px;">Generates a CSV by merging
+                        the <strong>Statbotics API</strong> data with all current <strong>Pit Scouting</strong> entries.</p>
+                    <button onclick="exportMergedStatboticsData()" class="submit-btn"
+                        style="background:var(--success-color); width:auto; padding:12px 25px;">GENERATE MERGED CSV</button>
+                </div>
 
-            <div id="owner-only-tools" class="owner-section hidden">
-                <h2 style="color:var(--admin-color); letter-spacing: 6px; font-size: 2rem;">OWNER CONTROLS</h2>
-                <div class="card">
-                    <h2 class="sub-title">User Roles</h2>
-                    <p style="color:var(--text-muted); font-size: 1rem; margin-bottom: 25px;">Assign roles (Strategist,
-                        Drive Coach, Admin) or initiate a global permission reset.</p>
-                    <div id="user-admin-table"></div>
-                    <button onclick="assignAllToScouter()" class="owner-btn">RESET ALL USERS TO SCOUTER</button>
+                <div id="owner-only-tools" class="owner-section hidden" style="margin-top: 0;">
+                    <h2 style="color:var(--admin-color); letter-spacing: 6px; font-size: 2rem;">OWNER CONTROLS</h2>
+                    <div class="card" style="margin-bottom: 0;">
+                        <h2 class="sub-title">User Roles</h2>
+                        <p style="color:var(--text-muted); font-size: 1rem; margin-bottom: 25px;">Assign roles (Strategist,
+                            Drive Coach, Admin) or initiate a global permission reset.</p>
+                        <div id="user-admin-table"></div>
+                        <button onclick="assignAllToScouter()" class="owner-btn">RESET ALL USERS TO SCOUTER</button>
+                    </div>
                 </div>
             </div>
         </div>
