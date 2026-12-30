@@ -3,93 +3,478 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WOBOT 141 - Scouter Training</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#e62020">
+    <title>WOBOT 141 — Scouter Training Guide</title>
+    <link rel="icon" href="icons/icon-192.png" type="image/png">
     <style>
         :root {
-            /* WOBOT Branding Colors from App */
             --primary-color: #e62020;
             --primary-hover: #ff4d4d;
+            --primary-rgb: 230, 32, 32;
             --bg-black: #080808;
+            --surface-bar: #0d0d0d;
             --card-grey: #141414;
             --field-bg: #1c1c1c;
             --border-grey: #2a2a2a;
+            --border-light: #444444;
             --text-white: #ffffff;
             --text-muted: #9e9e9e;
             --accent-color: #f39c12;
             --success-color: #28a745;
+            --danger-color: #dc3545;
+            --blue-alliance: #3b82f6;
+            --admin-color: #9d4edd;
+            --shadow-float: 0 18px 40px rgba(0, 0, 0, 0.55);
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 18px;
+        }
+
+        body.light-mode {
+            --bg-black: #f0f2f5;
+            --surface-bar: #ffffff;
+            --card-grey: #ffffff;
+            --field-bg: #f1f5f9;
+            --border-grey: #cbd5e1;
+            --border-light: #94a3b8;
+            --text-white: #0f172a;
+            --text-muted: #475569;
+            --shadow-float: 0 12px 28px rgba(15, 23, 42, 0.08);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
         }
 
         body {
-            margin: 0;
-            padding: 0;
             font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             background-color: var(--bg-black);
             color: var(--text-white);
             display: flex;
             flex-direction: column;
             height: 100vh;
+            height: 100dvh;
             overflow: hidden;
-            /* Prevent pull-to-refresh on mobile */
             overscroll-behavior-y: contain;
+            transition: background-color 0.25s ease, color 0.25s ease;
         }
 
-        .slide-container {
+        /* ---- Top Header & Progress ---- */
+        .guide-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 12px 28px;
+            background-color: var(--surface-bar);
+            border-bottom: 1px solid var(--border-grey);
+            flex-shrink: 0;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .brand img {
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            border: 1px solid var(--border-grey);
+            flex-shrink: 0;
+        }
+
+        .brand-text {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.1;
+        }
+
+        .brand-title {
+            font-weight: 900;
+            font-size: 1rem;
+            letter-spacing: 1.5px;
+            color: var(--primary-color);
+            text-transform: uppercase;
+        }
+
+        .brand-sub {
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        .step-pills {
+            display: flex;
+            gap: 6px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            padding: 2px 0;
+            max-width: 100%;
+        }
+
+        .step-pills::-webkit-scrollbar {
+            display: none;
+        }
+
+        .step-pill {
+            background: var(--field-bg);
+            border: 1px solid var(--border-grey);
+            color: var(--text-muted);
+            border-radius: 999px;
+            padding: 6px 12px;
+            font-size: 0.74rem;
+            font-weight: 800;
+            letter-spacing: 0.6px;
+            text-transform: uppercase;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.2s ease;
+        }
+
+        .step-pill:hover {
+            border-color: var(--border-light);
+            color: var(--text-white);
+        }
+
+        .step-pill.active {
+            background: var(--primary-color);
+            border-color: var(--primary-color);
+            color: #fff;
+            box-shadow: 0 0 14px rgba(var(--primary-rgb), 0.35);
+        }
+
+        .step-pill.done {
+            border-color: rgba(40, 167, 69, 0.6);
+            color: #4ade80;
+        }
+
+        body.light-mode .step-pill.done {
+            color: #15803d;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        .icon-btn {
+            background: var(--field-bg);
+            border: 1px solid var(--border-grey);
+            color: var(--text-white);
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 1.1rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: border-color 0.2s ease;
+        }
+
+        .icon-btn:hover {
+            border-color: var(--accent-color);
+        }
+
+        .skip-btn {
+            background: transparent;
+            border: 1px solid var(--border-light);
+            color: var(--text-white);
+            padding: 8px 14px;
+            border-radius: 10px;
+            font-size: 0.75rem;
+            font-weight: 900;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.2s ease;
+        }
+
+        .skip-btn:hover {
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 4px;
+            background: var(--border-grey);
+            flex-shrink: 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 14.28%;
+            background: linear-gradient(90deg, var(--primary-color), var(--accent-color));
+            transition: width 0.3s ease;
+        }
+
+        /* ---- Slide Stage ---- */
+        .slide-stage {
             flex: 1;
+            min-height: 0;
             display: flex;
             align-items: center;
             justify-content: center;
+            padding: 20px 24px;
             position: relative;
-            padding: 10px;
         }
 
         .slide {
             display: none;
-            width: 85%;
-            max-width: 1100px;
-            max-height: 80vh;
+            width: 100%;
+            max-width: 1040px;
+            max-height: 100%;
             overflow-y: auto;
-            padding: 50px;
+            padding: 36px 42px;
             background-color: var(--card-grey);
-            border-radius: 18px;
-            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
-            border-left: 8px solid var(--primary-color);
-            border-top: 1px solid var(--border-grey);
-            border-right: 1px solid var(--border-grey);
-            border-bottom: 1px solid var(--border-grey);
-            animation: fadeIn 0.4s ease-in-out;
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-float);
+            border: 1px solid var(--border-grey);
+            border-left: 7px solid var(--primary-color);
+            animation: slideIn 0.28s ease-out;
         }
 
         .slide.active {
             display: block;
         }
 
+        .slide.active.from-left {
+            animation-name: slideInLeft;
+        }
+
+        .slide-kicker {
+            display: inline-block;
+            font-size: 0.74rem;
+            font-weight: 900;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--accent-color);
+            margin-bottom: 8px;
+        }
+
         h1 {
-            font-size: 3rem;
-            margin-top: 0;
+            font-size: clamp(1.65rem, 3vw, 2.55rem);
             color: var(--primary-color);
             text-transform: uppercase;
-            letter-spacing: 3px;
-            border-bottom: 2px solid var(--border-grey);
-            padding-bottom: 15px;
-        }
-
-        h2 {
-            font-size: 1.8rem;
-            color: var(--text-muted);
-            font-weight: 300;
-            text-transform: uppercase;
             letter-spacing: 2px;
-        }
-
-        ul {
-            font-size: 1.4rem;
-            line-height: 1.8;
-            padding-left: 30px;
-        }
-
-        li {
+            font-weight: 900;
+            line-height: 1.12;
+            padding-bottom: 14px;
             margin-bottom: 20px;
+            border-bottom: 2px solid var(--border-grey);
+        }
+
+        .lead {
+            font-size: 1.05rem;
+            color: var(--text-muted);
+            line-height: 1.55;
+            margin-bottom: 22px;
+            max-width: 72ch;
+        }
+
+        /* ---- Hero Slide ---- */
+        .hero-slide {
+            text-align: center;
+            padding: 46px 42px;
+            border-left-width: 1px;
+            border-top: 6px solid var(--primary-color);
+        }
+
+        .hero-logo {
+            width: 84px;
+            height: 84px;
+            border-radius: 20px;
+            border: 2px solid var(--border-grey);
+            margin-bottom: 18px;
+            box-shadow: 0 10px 26px rgba(var(--primary-rgb), 0.25);
+        }
+
+        .hero-slide h1 {
+            border: none;
+            padding-bottom: 0;
+            margin-bottom: 6px;
+            font-size: clamp(2.1rem, 4.5vw, 3.4rem);
+            letter-spacing: 3px;
+        }
+
+        .hero-subtitle {
+            font-size: clamp(0.95rem, 1.8vw, 1.25rem);
+            letter-spacing: 5px;
+            color: var(--text-muted);
+            font-weight: 800;
+            text-transform: uppercase;
+            margin-bottom: 26px;
+        }
+
+        .hero-chips {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        .hero-chip {
+            background: var(--field-bg);
+            border: 1px solid var(--border-grey);
+            border-radius: 999px;
+            padding: 8px 16px;
+            font-size: 0.85rem;
+            font-weight: 800;
+            color: var(--text-white);
+        }
+
+        .hero-hint {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        /* ---- Reusable Grids & Cards ---- */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .info-card {
+            background: var(--field-bg);
+            border: 1px solid var(--border-grey);
+            border-radius: var(--radius-md);
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .info-card.featured {
+            border-color: var(--accent-color);
+            box-shadow: inset 0 0 0 1px rgba(243, 156, 18, 0.2);
+        }
+
+        .info-card.green {
+            border-top: 4px solid var(--success-color);
+        }
+
+        .info-card.red {
+            border-top: 4px solid var(--danger-color);
+        }
+
+        .info-card.amber {
+            border-top: 4px solid var(--accent-color);
+        }
+
+        .info-card.blue {
+            border-top: 4px solid var(--blue-alliance);
+        }
+
+        .info-card.purple {
+            border-top: 4px solid var(--admin-color);
+        }
+
+        .card-badge {
+            display: inline-flex;
+            align-self: flex-start;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.68rem;
+            font-weight: 900;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(243, 156, 18, 0.16);
+            color: var(--accent-color);
+            border: 1px solid var(--accent-color);
+        }
+
+        .card-badge.green {
+            background: rgba(40, 167, 69, 0.15);
+            color: #4ade80;
+            border-color: #166534;
+        }
+
+        body.light-mode .card-badge.green {
+            color: #15803d;
+            border-color: #22c55e;
+        }
+
+        .card-badge.muted {
+            background: transparent;
+            color: var(--text-muted);
+            border-color: var(--border-light);
+        }
+
+        .info-card h3 {
+            font-size: 1.05rem;
+            font-weight: 900;
+            letter-spacing: 0.6px;
+            color: var(--text-white);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .info-card p,
+        .info-card li {
+            font-size: 0.92rem;
+            line-height: 1.5;
+            color: var(--text-muted);
+        }
+
+        .info-card ul {
+            padding-left: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .info-card strong {
+            color: var(--text-white);
+        }
+
+        .callout {
+            margin-top: 16px;
+            padding: 14px 16px;
+            border-radius: var(--radius-md);
+            background: rgba(243, 156, 18, 0.1);
+            border: 1px solid rgba(243, 156, 18, 0.4);
+            border-left: 5px solid var(--accent-color);
+            font-size: 0.92rem;
+            line-height: 1.5;
+            color: var(--text-white);
+        }
+
+        .callout.danger {
+            background: rgba(220, 53, 69, 0.1);
+            border-color: rgba(220, 53, 69, 0.45);
+            border-left-color: var(--danger-color);
+        }
+
+        .callout.info {
+            background: rgba(59, 130, 246, 0.1);
+            border-color: rgba(59, 130, 246, 0.45);
+            border-left-color: var(--blue-alliance);
         }
 
         .highlight {
@@ -97,325 +482,997 @@
             font-weight: 900;
         }
 
+        /* ---- Status Pills ---- */
         .pill {
             display: inline-block;
-            padding: 4px 12px;
-            border-radius: 20px;
-            font-size: 1rem;
-            font-weight: bold;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 900;
             letter-spacing: 1px;
-            margin: 0 5px;
+            text-transform: uppercase;
+            vertical-align: middle;
         }
 
         .pill.red {
-            background: rgba(230, 32, 32, 0.2);
+            background: rgba(230, 32, 32, 0.18);
             color: #ff6b6b;
-            border: 1px solid #ff6b6b;
+            border: 1px solid #ef4444;
+        }
+
+        body.light-mode .pill.red {
+            color: #b91c1c;
         }
 
         .pill.green {
-            background: #0a2918;
+            background: rgba(40, 167, 69, 0.18);
             color: #4ade80;
             border: 1px solid #166534;
         }
 
-        .pill.orange {
-            background: #332200;
-            color: var(--accent-color);
-            border: 1px solid #996600;
+        body.light-mode .pill.green {
+            color: #15803d;
+            border-color: #22c55e;
         }
 
+        .pill.orange {
+            background: rgba(243, 156, 18, 0.18);
+            color: var(--accent-color);
+            border: 1px solid #b45309;
+        }
+
+        body.light-mode .pill.orange {
+            color: #b45309;
+        }
+
+        .pill.solid-red {
+            background: var(--primary-color);
+            color: #fff;
+            border: none;
+        }
+
+        .pill.solid-amber {
+            background: var(--accent-color);
+            color: #000;
+            border: none;
+        }
+
+        /* ---- Mock UI Previews ---- */
+        .mock-task {
+            background: var(--bg-black);
+            border: 1px solid var(--border-grey);
+            border-left: 7px solid var(--primary-color);
+            border-radius: 10px;
+            padding: 12px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .mock-task.rescout {
+            border-left-color: var(--accent-color);
+        }
+
+        .mock-progress {
+            width: 100%;
+            height: 12px;
+            background: var(--bg-black);
+            border-radius: 999px;
+            border: 1px solid var(--border-grey);
+            overflow: hidden;
+            margin-top: 6px;
+        }
+
+        .mock-progress > div {
+            width: 68%;
+            height: 100%;
+            background: var(--success-color);
+        }
+
+        /* ---- Pit Form Steps ---- */
+        .step-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .step-row {
+            display: grid;
+            grid-template-columns: 38px 1fr;
+            gap: 14px;
+            align-items: start;
+            background: var(--field-bg);
+            border: 1px solid var(--border-grey);
+            border-radius: var(--radius-md);
+            padding: 13px 16px;
+        }
+
+        .step-num {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: var(--primary-color);
+            color: #fff;
+            font-weight: 900;
+            font-size: 0.92rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .step-row h4 {
+            font-size: 0.96rem;
+            font-weight: 900;
+            color: var(--text-white);
+            margin-bottom: 3px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .step-row p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            line-height: 1.45;
+        }
+
+        .step-row strong {
+            color: var(--text-white);
+        }
+
+        /* ---- Interactive Pit Map Demo ---- */
+        .pit-demo-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+            margin-top: 6px;
+        }
+
+        .pit-tile {
+            border-radius: 10px;
+            padding: 14px 8px;
+            text-align: center;
+            color: #fff;
+            font-weight: 900;
+            border: 1px solid rgba(0, 0, 0, 0.45);
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            user-select: none;
+        }
+
+        .pit-tile:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+        }
+
+        .pit-tile.selected {
+            outline: 3px solid var(--text-white);
+            outline-offset: 2px;
+        }
+
+        .pit-tile .num {
+            display: block;
+            font-size: 1.15rem;
+        }
+
+        .pit-tile .lbl {
+            display: block;
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            opacity: 0.95;
+            margin-top: 2px;
+        }
+
+        .pit-tile.green {
+            background: var(--success-color);
+        }
+
+        .pit-tile.red {
+            background: var(--danger-color);
+        }
+
+        .pit-tile.amber {
+            background: var(--accent-color);
+            color: #111;
+        }
+
+        .pit-detail-readout {
+            margin-top: 12px;
+            padding: 10px 14px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-black);
+            border: 1px dashed var(--border-light);
+            font-size: 0.88rem;
+            color: var(--text-white);
+            min-height: 42px;
+            display: flex;
+            align-items: center;
+        }
+
+        /* ---- Mini Counter Demo ---- */
+        .mock-counter {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: var(--bg-black);
+            border: 1px solid var(--border-grey);
+            border-radius: 10px;
+            padding: 10px 12px;
+            margin-top: 6px;
+        }
+
+        .mock-counter-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 8px;
+            border: 2px solid var(--border-light);
+            background: var(--card-grey);
+            font-weight: 900;
+            font-size: 1.2rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .mock-counter-btn.minus {
+            color: var(--danger-color);
+            border-color: var(--danger-color);
+        }
+
+        .mock-counter-btn.plus {
+            color: var(--success-color);
+            border-color: var(--success-color);
+        }
+
+        .mock-counter-val {
+            font-weight: 900;
+            font-size: 1.35rem;
+            min-width: 32px;
+            text-align: center;
+        }
+
+        /* ---- Checklist ---- */
+        .checklist {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            margin-top: 14px;
+        }
+
+        .check-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: var(--field-bg);
+            border: 1px solid var(--border-grey);
+            border-radius: var(--radius-sm);
+            padding: 11px 13px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+            user-select: none;
+            transition: border-color 0.2s ease;
+        }
+
+        .check-item:hover {
+            border-color: var(--success-color);
+        }
+
+        .check-item input {
+            width: 19px;
+            height: 19px;
+            accent-color: var(--success-color);
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+
+        .cta-box {
+            margin-top: 22px;
+            padding-top: 20px;
+            border-top: 2px dashed var(--border-grey);
+            text-align: center;
+        }
+
+        .cta-btn {
+            background: var(--success-color);
+            color: #fff;
+            border: none;
+            border-radius: var(--radius-md);
+            padding: 16px 36px;
+            font-size: 1.05rem;
+            font-weight: 900;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            cursor: pointer;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 10px 24px rgba(40, 167, 69, 0.35);
+            transition: transform 0.2s ease, filter 0.2s ease;
+        }
+
+        .cta-btn:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.08);
+        }
+
+        /* ---- Footer Controls ---- */
         .controls {
             display: flex;
+            align-items: center;
             justify-content: space-between;
-            padding: 25px 60px;
-            background-color: #050505;
+            gap: 16px;
+            padding: 14px 28px calc(14px + env(safe-area-inset-bottom, 0px));
+            background-color: var(--surface-bar);
             border-top: 1px solid var(--border-grey);
+            flex-shrink: 0;
         }
 
         button.nav-btn {
             background-color: var(--primary-color);
-            color: white;
+            color: #fff;
             border: none;
-            padding: 15px 35px;
-            font-size: 1.2rem;
+            padding: 12px 26px;
+            font-size: 0.92rem;
             font-weight: 900;
-            letter-spacing: 2px;
+            letter-spacing: 1.5px;
             text-transform: uppercase;
-            border-radius: 8px;
+            border-radius: 10px;
             cursor: pointer;
-            transition: background-color 0.2s, transform 0.2s;
+            transition: background-color 0.2s ease, transform 0.2s ease;
+            white-space: nowrap;
+        }
+
+        button.nav-btn.secondary {
+            background-color: var(--field-bg);
+            color: var(--text-white);
+            border: 1px solid var(--border-light);
         }
 
         button.nav-btn:hover:not(:disabled) {
-            background-color: var(--primary-hover);
             transform: translateY(-2px);
+            background-color: var(--primary-hover);
+        }
+
+        button.nav-btn.secondary:hover:not(:disabled) {
+            background-color: var(--border-grey);
         }
 
         button.nav-btn:disabled {
-            background-color: var(--border-grey);
+            opacity: 0.35;
             cursor: not-allowed;
-            color: #555;
             transform: none;
         }
 
-        .counter {
-            font-size: 1.2rem;
+        .controls-center {
             display: flex;
+            flex-direction: column;
             align-items: center;
-            color: var(--text-muted);
-            font-weight: bold;
-            letter-spacing: 2px;
+            gap: 6px;
         }
 
-        @keyframes fadeIn {
+        .counter {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            font-weight: 800;
+            letter-spacing: 1.5px;
+        }
+
+        .dots {
+            display: flex;
+            gap: 8px;
+        }
+
+        .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            border: none;
+            background: var(--border-light);
+            cursor: pointer;
+            padding: 0;
+            transition: transform 0.2s ease, background-color 0.2s ease;
+        }
+
+        .dot.active {
+            background: var(--primary-color);
+            transform: scale(1.3);
+        }
+
+        @keyframes slideIn {
             from {
                 opacity: 0;
-                transform: translateY(15px);
+                transform: translateX(18px);
             }
 
             to {
                 opacity: 1;
-                transform: translateY(0);
+                transform: translateX(0);
             }
         }
 
-        /* --- RESPONSIVE QUERIES --- */
-
-        @media (max-width: 1024px) {
-            .slide {
-                width: 90%;
-                padding: 30px;
+        @keyframes slideInLeft {
+            from {
+                opacity: 0;
+                transform: translateX(-18px);
             }
 
-            h1 {
-                font-size: 2.2rem;
-            }
-
-            h2 {
-                font-size: 1.4rem;
-            }
-
-            ul {
-                font-size: 1.2rem;
+            to {
+                opacity: 1;
+                transform: translateX(0);
             }
         }
 
-        @media (max-width: 768px) {
+        @media (prefers-reduced-motion: reduce) {
+            .slide,
+            .progress-fill,
+            .nav-btn,
+            .cta-btn,
+            .pit-tile {
+                animation: none !important;
+                transition: none !important;
+            }
+        }
+
+        /* ---- Responsive ---- */
+        @media (max-width: 900px) {
+            .guide-header {
+                flex-wrap: wrap;
+                padding: 10px 16px;
+                gap: 8px;
+            }
+
+            .step-pills {
+                order: 3;
+                width: 100%;
+            }
+
+            .grid-3 {
+                grid-template-columns: 1fr;
+            }
+
+            .slide-stage {
+                padding: 14px;
+            }
+
             .slide {
-                width: 95%;
-                padding: 20px;
-                border-left-width: 5px;
+                padding: 24px 20px;
+            }
+        }
+
+        @media (max-width: 680px) {
+            .grid-2,
+            .checklist {
+                grid-template-columns: 1fr;
             }
 
-            h1 {
-                font-size: 1.7rem;
-                letter-spacing: 1px;
-                padding-bottom: 10px;
+            .hero-slide {
+                padding: 30px 18px;
             }
 
-            h2 {
-                font-size: 1.1rem;
-            }
-
-            ul {
-                font-size: 1rem;
-                padding-left: 20px;
-                line-height: 1.5;
-            }
-
-            li {
-                margin-bottom: 12px;
+            .pit-demo-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
             }
 
             .controls {
-                padding: 15px 20px;
+                padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+                gap: 10px;
             }
 
             button.nav-btn {
-                padding: 10px 20px;
-                font-size: 0.9rem;
-            }
-
-            .counter {
-                font-size: 0.9rem;
-            }
-        }
-
-        @media (max-width: 480px) {
-            h1 {
-                font-size: 1.4rem;
-            }
-
-            .pill {
+                padding: 10px 16px;
                 font-size: 0.8rem;
-                padding: 2px 8px;
+                letter-spacing: 1px;
             }
 
-            .slide {
-                padding: 15px;
+            .skip-btn {
+                padding: 7px 11px;
+                font-size: 0.7rem;
             }
         }
 
-        @media (max-height: 450px) {
-            .slide {
-                max-height: 65vh;
+        @media (max-height: 520px) {
+            .slide-stage {
+                padding: 8px 12px;
             }
 
-            h1 {
-                font-size: 1.2rem;
+            .slide {
+                padding: 18px 20px;
+            }
+
+            .hero-logo {
+                width: 56px;
+                height: 56px;
             }
         }
     </style>
 </head>
 
 <body>
-
-    <div class="slide-container">
-        <div class="slide active">
-            <h1>WOBOT 141 Pit Scouting</h1>
-            <h2>Dashboard Training</h2>
-            <p style="font-size: 1.3rem; margin-top: 50px; color: var(--text-muted);">
-                Use the arrow keys or the buttons below to navigate this guide.
-            </p>
-        </div>
-
-        <div class="slide">
-            <h1>1. Logging In</h1>
-            <ul>
-                <li>Navigate to the app URL on your phone or tablet and click the NEED AN ACCOUNT? SIGN UP text. Then
-                    create your account using the format linked below. The team code will be relayed in the proper
-                    channels</li>
-                <li><strong>Email Format:</strong> <span class="highlight">[firstname]scout@wobot141.com</span></li>
-                <li><strong>Password Format:</strong> <span class="highlight">[firstname]141</span> (all lowercase)</li>
-                <li
-                    style="list-style-type: none; margin-top: 10px; padding: 15px; border-left: 4px solid var(--accent-color); background: rgba(243, 156, 18, 0.1);">
-                    <em>Example:</em> If your name is Bob, your email is <strong>bobscout@wobot141.com</strong> and your
-                    password is <strong>bob141</strong>.
-                </li>
-            </ul>
-        </div>
-
-        <div class="slide">
-            <h1>2. Finding Your Assignments</h1>
-            <ul>
-                <li>Once logged in, you will land on the <strong>"My Teams"</strong> dashboard.</li>
-                <li>The app <span class="highlight">automatically assigns</span> you teams to scout based on who is
-                    available.</li>
-                <li>Track your personal progress bar to see how many teams you have left.</li>
-                <li>To start scouting, simply find a team on your list and tap the red <span
-                        class="pill red">INSPECT</span> button.</li>
-            </ul>
-        </div>
-
-        <div class="slide">
-            <h1>3. The Pit Scouting Form</h1>
-            <ul>
-                <li><strong>Robot Photo:</strong> Always start by taking a picture of the robot. The app compresses it
-                    automatically to save data.</li>
-                <li><strong>Technical Specs:</strong> Ask the team about their Drivetrain, Fuel Intake, and Endgame
-                    Tower climbing capabilities (Level 1, 2, or 3).</li>
-                <li><strong>The Interview:</strong> The final section is for <span class="highlight">Scouter Eyes
-                        Only</span>. Ask the team what features they are proud of and what their "Pitch" is to an
-                    alliance captain.</li>
-                <li><strong>Be Honest:</strong> Use the "Vulnerabilities" text box to record any private notes about
-                    exposed wiring or slow mechanisms.</li>
-            </ul>
-        </div>
-
-        <div class="slide">
-            <h1>4. Offline Mode & Syncing</h1>
-            <ul>
-                <li>Look at the top left of your screen. If you have Wi-Fi, it will say <span
-                        class="pill green">ONLINE</span>.</li>
-                <li>If the venue Wi-Fi drops, it will change to <span class="pill red">OFFLINE</span>. <strong>Keep
-                        scouting!</strong></li>
-                <li>When offline, your reports are saved safely to your device's memory.</li>
-                <li>When you get connection back, a yellow <span class="pill orange">UPLOAD SAVED DATA</span> button
-                    will appear. Click it to sync your reports to the main database.</li>
-            </ul>
-
-            <div
-                style="text-align: center; margin-top: 40px; border-top: 2px dashed var(--border-grey); padding-top: 30px;">
-                <p style="color: var(--accent-color); font-weight: 900; margin-bottom: 15px; letter-spacing: 2px;">READY
-                    TO START?</p>
-                <button onclick="window.location.href='index.html'" class="nav-btn"
-                    style="background: var(--success-color); width: 100%; max-width: 400px; padding: 20px; font-size: 1.3rem;">
-                    PROCEED TO LOGIN
-                </button>
+    <header class="guide-header">
+        <div class="brand">
+            <img src="icons/icon-192.png" alt="WOBOT 141" onerror="this.style.display='none'">
+            <div class="brand-text">
+                <span class="brand-title">WOBOT 141</span>
+                <span class="brand-sub">Scouter Training</span>
             </div>
         </div>
+
+        <nav class="step-pills" id="stepPills" aria-label="Guide sections">
+            <button type="button" class="step-pill active" data-goto="0">Start</button>
+            <button type="button" class="step-pill" data-goto="1">Sign In</button>
+            <button type="button" class="step-pill" data-goto="2">My Teams</button>
+            <button type="button" class="step-pill" data-goto="3">Pit Form</button>
+            <button type="button" class="step-pill" data-goto="4">Pit Map</button>
+            <button type="button" class="step-pill" data-goto="5">Post-Match</button>
+            <button type="button" class="step-pill" data-goto="6">Alerts &amp; Sync</button>
+        </nav>
+
+        <div class="header-actions">
+            <button type="button" class="icon-btn" id="themeToggle" title="Toggle light/dark theme" aria-label="Toggle theme">☀️</button>
+            <button type="button" class="skip-btn" onclick="openApp()">Open App</button>
+        </div>
+    </header>
+
+    <div class="progress-track" aria-hidden="true">
+        <div class="progress-fill" id="progressFill"></div>
     </div>
 
-    <div class="controls">
-        <button id="prevBtn" class="nav-btn" onclick="changeSlide(-1)" disabled>&#8592; Previous</button>
-        <div class="counter" id="slideCounter">1 / 5</div>
-        <button id="nextBtn" class="nav-btn" onclick="changeSlide(1)">Next &#8594;</button>
-    </div>
+    <main class="slide-stage" id="slideStage">
+        <!-- SLIDE 0: WELCOME -->
+        <section class="slide hero-slide active" data-title="Welcome">
+            <img src="icons/icon-192.png" alt="WOBOT 141 Logo" class="hero-logo" onerror="this.style.display='none'">
+            <h1>Scouter Field Guide</h1>
+            <div class="hero-subtitle">WOBOT 141 Scouting Dashboard</div>
+            <p class="lead" style="margin: 0 auto 24px;">
+                Everything you need to jump into pit scouting, post-match evaluations, live pit maps, alerts, and offline syncing in under two minutes.
+            </p>
+            <div class="hero-chips">
+                <span class="hero-chip">QR Quick Join</span>
+                <span class="hero-chip">Pit &amp; Match Forms</span>
+                <span class="hero-chip">Interactive Pit Map</span>
+                <span class="hero-chip">Live Urgent Alerts</span>
+                <span class="hero-chip">Works Offline</span>
+            </div>
+            <p class="hero-hint">
+                Swipe left/right on mobile, tap the tabs above, or use <strong>&larr; / &rarr;</strong> keys to navigate.
+            </p>
+        </section>
+
+        <!-- SLIDE 1: SIGN IN -->
+        <section class="slide" data-title="Getting In">
+            <span class="slide-kicker">Step 1 of 6 &bull; Access</span>
+            <h1>Three Ways to Join</h1>
+            <p class="lead">
+                Ask your scouting lead for either the event <strong>QR Scout Pass</strong> or the current <strong>Team Code</strong>. No complicated setup required.
+            </p>
+
+            <div class="grid-3">
+                <div class="info-card featured">
+                    <span class="card-badge">Fastest &bull; QR Pass</span>
+                    <h3>Scan &amp; Scout</h3>
+                    <ul>
+                        <li>Scan the admin's <strong>QR Scout Pass</strong> with your phone camera.</li>
+                        <li>It opens directly to a single <strong>Your Name</strong> screen.</li>
+                        <li>Enter your first name + last initial and tap <strong>Start Scouting</strong>.</li>
+                    </ul>
+                </div>
+
+                <div class="info-card green">
+                    <span class="card-badge green">No Password</span>
+                    <h3>Quick Join</h3>
+                    <ul>
+                        <li>On the login screen, stay on the <strong>Quick Join (Scouters)</strong> tab.</li>
+                        <li>Type your <strong>Name</strong> (first + last initial) and the <strong>Team Code</strong>.</li>
+                        <li>You'll immediately check into the live shift pool for auto-assignments.</li>
+                    </ul>
+                </div>
+
+                <div class="info-card blue">
+                    <span class="card-badge muted">Permanent Account</span>
+                    <h3>Account Login</h3>
+                    <ul>
+                        <li>Switch to the <strong>Account Login</strong> tab for email &amp; password accounts.</li>
+                        <li>First time signing up? Fill in the <strong>Team Code</strong> field once.</li>
+                        <li>Returning users leave the Team Code blank to log in normally.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="callout">
+                <strong>Tip:</strong> Once you join with a QR pass or Quick Join, your session stays saved on your device when you reload. Only tap <strong>LOG OUT</strong> when you are finished for the day.
+            </div>
+        </section>
+
+        <!-- SLIDE 2: MY TEAMS & NAVIGATION -->
+        <section class="slide" data-title="My Teams">
+            <span class="slide-kicker">Step 2 of 6 &bull; Home Base</span>
+            <h1>My Teams &amp; Navigation</h1>
+            <p class="lead">
+                After signing in, you land on <strong>My Teams</strong> — your personal queue, progress tracker, and live task board.
+            </p>
+
+            <div class="grid-2">
+                <div class="info-card">
+                    <h3>Your Assignment Queue</h3>
+                    <p>Track how many assigned pits you have left, and tap <strong>SCOUT NEXT TEAM</strong> to jump straight to the next team in line.</p>
+                    <div style="margin-top: 4px;">
+                        <div style="display:flex; justify-content:space-between; font-size:0.78rem; font-weight:900;">
+                            <span>MY PROGRESS</span>
+                            <span style="color:var(--success-color);">68%</span>
+                        </div>
+                        <div class="mock-progress"><div></div></div>
+                    </div>
+                    <div class="mock-task" style="margin-top: 6px;">
+                        <div>
+                            <div style="font-weight:900; color:var(--primary-color); font-size:0.95rem;">TEAM 141</div>
+                            <div style="font-size:0.72rem; color:var(--text-muted);">Awaiting Pit Inspection</div>
+                        </div>
+                        <span class="pill solid-red">INSPECT</span>
+                    </div>
+                    <div class="mock-task rescout">
+                        <div>
+                            <div style="font-weight:900; color:var(--accent-color); font-size:0.95rem;">TEAM 254</div>
+                            <div style="font-size:0.72rem; color:var(--text-muted);">Retake robot photo</div>
+                        </div>
+                        <span class="pill solid-amber">RESCOUT</span>
+                    </div>
+                </div>
+
+                <div class="info-card">
+                    <h3>Other Sections to Know</h3>
+                    <ul>
+                        <li><strong>Urgent Tasks box:</strong> High-priority requests from leads appear at the top in red. Tap <strong>MARK DONE</strong> when complete.</li>
+                        <li><strong>Already Scouted Teams:</strong> Scroll down to view submitted reports (<strong>VIEW</strong>), spot <strong>QUEUED</strong> offline reports, or trigger a manual rescout (<strong>🔄</strong>).</li>
+                        <li><strong>Top 3 Scouters:</strong> Mini leaderboard tracks completed pit assignments for the active event.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="callout info">
+                <strong>On a phone?</strong> The top tab bar hides on small screens to save space. Tap the floating <strong>🎡 wheel button</strong> in the bottom-right corner (or <strong>right-click</strong> on desktop) to switch views anytime.
+            </div>
+        </section>
+
+        <!-- SLIDE 3: PIT SCOUTING FORM -->
+        <section class="slide" data-title="Pit Form">
+            <span class="slide-kicker">Step 3 of 6 &bull; In the Pits</span>
+            <h1>The Pit Scouting Form</h1>
+            <p class="lead">
+                Be polite, ask quick targeted questions, and capture details our drive team and strategists cannot get from match scores alone.
+            </p>
+
+            <div class="step-list">
+                <div class="step-row">
+                    <div class="step-num">1</div>
+                    <div>
+                        <h4>Take a Clear Robot Photo First</h4>
+                        <p>Tap <strong>TAKE PICTURE</strong> to capture the chassis and mechanisms. Photos are automatically compressed on your device to save data and upload faster.</p>
+                    </div>
+                </div>
+                <div class="step-row">
+                    <div class="step-num">2</div>
+                    <div>
+                        <h4>Basics, Chassis &amp; Intake</h4>
+                        <p>Typing a <strong>Team #</strong> automatically fills the Team Name from the event roster. Record your initials, robot nickname, drivetrain, motors, intake location, and check <strong>[Kitbot Chassis]</strong> if applicable.</p>
+                    </div>
+                </div>
+                <div class="step-row">
+                    <div class="step-num">3</div>
+                    <div>
+                        <h4>Season-Specific Specs &amp; Role Tags</h4>
+                        <p>These fields adapt automatically to the <strong>active FRC season</strong> configured by your team's admins. Check role tags like <strong>[Solo Feeder]</strong> or <strong>[Human Feeder]</strong> when they apply.</p>
+                    </div>
+                </div>
+                <div class="step-row">
+                    <div class="step-num">4</div>
+                    <div>
+                        <h4>Auton Starting Spot &amp; Pathing</h4>
+                        <p>Ask their preferred starting position and which auton paths they have actually <strong>tested</strong>: <strong>[Static Auton]</strong>, <strong>[Center Half]</strong>, or <strong>[Center Full]</strong>.</p>
+                    </div>
+                </div>
+                <div class="step-row">
+                    <div class="step-num">5</div>
+                    <div>
+                        <h4>Strategy, Pitch &amp; Red Flags</h4>
+                        <p>Record anything unique, why an alliance should pick them, and be <strong>honest</strong> in <strong>Scouter Note / Red Flags</strong> (tippy frame, loose wiring, untested intake, shaky bumpers).</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="callout">
+                <strong>Need to finish later?</strong> Tap <strong>SAVE DRAFT</strong> to keep a report on your device, or use <strong>NEXT TEAM</strong> in the Assigned Queue bar after submitting. If a team shows an amber <strong>RESCOUT</strong> banner, follow the requested reason carefully.
+            </div>
+        </section>
+
+        <!-- SLIDE 4: PIT MAP -->
+        <section class="slide" data-title="Pit Map">
+            <span class="slide-kicker">Step 4 of 6 &bull; Venue View</span>
+            <h1>Using the Pit Map</h1>
+            <p class="lead">
+                Open <strong>Pit Map</strong> to see every team's scouting status at a glance — it loads the live FRC Nexus venue layout when available, or an interactive grid fallback.
+            </p>
+
+            <div class="info-card">
+                <h3>Try Tapping a Tile Below</h3>
+                <div class="pit-demo-grid" id="pitDemoGrid">
+                    <button type="button" class="pit-tile green selected" data-desc="GREEN (Scouted) — Report already submitted. Tap to open the team profile, view photos, and read notes.">
+                        <span class="num">141</span>
+                        <span class="lbl">Scouted</span>
+                    </button>
+                    <button type="button" class="pit-tile red" data-desc="RED (Pending) — Not scouted yet. Tap to jump straight into the Pit Scouting Form with this team pre-filled.">
+                        <span class="num">254</span>
+                        <span class="lbl">Pending</span>
+                    </button>
+                    <button type="button" class="pit-tile amber" data-desc="AMBER (Rescout) — Admin flagged this team for a retake/update. Tap to open the form with the rescout reason shown.">
+                        <span class="num">1114 ↻</span>
+                        <span class="lbl">Rescout</span>
+                    </button>
+                    <button type="button" class="pit-tile amber" data-desc="AMBER (Queued) — Saved locally on your device while offline. It will turn green once uploaded to the cloud.">
+                        <span class="num">1678</span>
+                        <span class="lbl">Queued</span>
+                    </button>
+                </div>
+                <div class="pit-detail-readout" id="pitDemoReadout">
+                    GREEN (Scouted) — Report already submitted. Tap to open the team profile, view photos, and read notes.
+                </div>
+            </div>
+
+            <div class="grid-2" style="margin-top: 16px;">
+                <div class="info-card green">
+                    <h3>Fast Pit Sweeps</h3>
+                    <p>Spot red tiles next to each other in the same aisle so you don't waste trips walking across the venue.</p>
+                </div>
+                <div class="info-card amber">
+                    <h3>Stay Up to Date</h3>
+                    <p>The Pit Map refreshes automatically when you open it. Tap <strong>↻ REFRESH NOW</strong> anytime to pull the latest status from other scouters.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- SLIDE 5: POST-MATCH EVALUATION -->
+        <section class="slide" data-title="Post-Match">
+            <span class="slide-kicker">Step 5 of 6 &bull; From the Stands</span>
+            <h1>Post-Match Evaluation</h1>
+            <p class="lead">
+                Watch your assigned robot during the match, then submit a quick evaluation right after the buzzer so drive coaches get real observations alongside TBA data.
+            </p>
+
+            <div class="grid-2">
+                <div class="info-card">
+                    <h3>Dynamic Scoring Counters</h3>
+                    <p>Enter <strong>Match #</strong> (like <code>QM12</code>) and <strong>Team #</strong> — the team name previews underneath. Use the big <strong>&minus; / +</strong> buttons to tally Auton &amp; Teleop scoring; your total points preview updates live.</p>
+                    <div class="mock-counter">
+                        <span style="font-size:0.8rem; font-weight:900; color:var(--text-muted);">SAMPLE COUNTER</span>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <button type="button" class="mock-counter-btn minus" onclick="stepDemoCounter(-1)" aria-label="Decrease sample counter">&minus;</button>
+                            <span class="mock-counter-val" id="demoCounterVal">3</span>
+                            <button type="button" class="mock-counter-btn plus" onclick="stepDemoCounter(1)" aria-label="Increase sample counter">+</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="info-card">
+                    <h3>Observations That Matter</h3>
+                    <ul>
+                        <li><strong>Endgame &amp; Ranking Points:</strong> Pick the endgame result and check any RPs earned during the match.</li>
+                        <li><strong>Driver Skill (1&ndash;5):</strong> Rate control, cycle efficiency, and field awareness (3 = average).</li>
+                        <li><strong>Flags:</strong> Check <strong>Played Defense</strong>, <strong>Was Defended Against</strong>, or <strong>ROBOT BROKE DOWN / DISABLED</strong> whenever it happens.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="callout info">
+                <strong>Hands busy?</strong> Tap <strong>🎤 Dictate Notes</strong> above the notes box to speak quick match takeaways (supported in Chrome and Safari). Mention cycle speed, pushing power, fouls, or why a robot stalled.
+            </div>
+        </section>
+
+        <!-- SLIDE 6: ALERTS, OFFLINE SYNC & READY -->
+        <section class="slide" data-title="Alerts & Sync">
+            <span class="slide-kicker">Step 6 of 6 &bull; Stay Connected</span>
+            <h1>Alerts, Offline Mode &amp; Sync</h1>
+            <p class="lead">
+                Arena Wi-Fi drops happen constantly. Keep scouting — the app safely saves your work on your device and alerts you when leads need help.
+            </p>
+
+            <div class="grid-2">
+                <div class="info-card amber">
+                    <h3>Offline Mode &amp; Syncing</h3>
+                    <ul>
+                        <li><span class="pill green">ONLINE</span> — Reports upload straight to the cloud.</li>
+                        <li><span class="pill orange">SYNCING...</span> — Wait a second while data saves.</li>
+                        <li><span class="pill red">OFFLINE</span> — <strong>Keep scouting!</strong> Reports stay queued on your phone.</li>
+                        <li>When signal returns, tap the yellow <span class="pill orange">UPLOAD SAVED DATA</span> button in the top bar.</li>
+                    </ul>
+                </div>
+
+                <div class="info-card purple">
+                    <h3>Mobile Alerts &amp; Broadcasts</h3>
+                    <ul>
+                        <li>Tap <strong>🔔 ENABLE ALERTS</strong> in the top bar to get new assignments, broadcasts, direct messages, and urgent runner/rescout tasks.</li>
+                        <li><strong>On iPhone/iPad:</strong> Use Safari's Share &rarr; <strong>Add to Home Screen</strong> first so push alerts work properly.</li>
+                        <li>Use the <strong>☀️ / 🌙</strong> button anytime to switch between dark and light mode.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="checklist" aria-label="Pre-shift scouter checklist">
+                <label class="check-item"><input type="checkbox"> Signed in (QR pass or Quick Join)</label>
+                <label class="check-item"><input type="checkbox"> Alerts enabled on my phone</label>
+                <label class="check-item"><input type="checkbox"> Checked My Teams / Pit Map</label>
+                <label class="check-item"><input type="checkbox"> Remember: clear photo + honest notes</label>
+            </div>
+
+            <div class="cta-box">
+                <p style="color:var(--accent-color); font-weight:900; font-size:0.85rem; letter-spacing:2px; margin-bottom:12px;">READY TO HIT THE PITS?</p>
+                <button type="button" class="cta-btn" onclick="openApp()">Go to Scouting App</button>
+            </div>
+        </section>
+    </main>
+
+    <footer class="controls">
+        <button type="button" id="prevBtn" class="nav-btn secondary" onclick="changeSlide(-1)" disabled>&larr; Prev</button>
+        <div class="controls-center">
+            <div class="dots" id="dotsContainer" aria-label="Slide indicators"></div>
+            <div class="counter" id="slideCounter">1 / 7</div>
+        </div>
+        <button type="button" id="nextBtn" class="nav-btn" onclick="changeSlide(1)">Next &rarr;</button>
+    </footer>
 
     <script>
-        let currentSlide = 0;
-        const slides = document.querySelectorAll('.slide');
+        const slides = Array.from(document.querySelectorAll('.slide'));
+        const pills = Array.from(document.querySelectorAll('.step-pill'));
         const prevBtn = document.getElementById('prevBtn');
         const nextBtn = document.getElementById('nextBtn');
         const counter = document.getElementById('slideCounter');
+        const progressFill = document.getElementById('progressFill');
+        const dotsContainer = document.getElementById('dotsContainer');
+        const themeToggle = document.getElementById('themeToggle');
+        const slideStage = document.getElementById('slideStage');
 
-        // Touch handling variables
-        let touchstartX = 0;
-        let touchendX = 0;
+        let currentSlide = 0;
+        const visited = new Set([0]);
+        let demoCount = 3;
 
-        function showSlide(index) {
+        // Build footer dots
+        slides.forEach((slide, idx) => {
+            const dot = document.createElement('button');
+            dot.type = 'button';
+            dot.className = 'dot' + (idx === 0 ? ' active' : '');
+            dot.setAttribute('aria-label', 'Go to ' + (slide.dataset.title || ('slide ' + (idx + 1))));
+            dot.addEventListener('click', () => goToSlide(idx));
+            dotsContainer.appendChild(dot);
+        });
+        const dots = Array.from(dotsContainer.querySelectorAll('.dot'));
+
+        // Theme sync with main app
+        function applyThemeFromStorage() {
+            const isLight = localStorage.getItem('wobot_theme') === 'light';
+            document.body.classList.toggle('light-mode', isLight);
+            themeToggle.textContent = isLight ? '🌙' : '☀️';
+        }
+        applyThemeFromStorage();
+
+        themeToggle.addEventListener('click', () => {
+            const isLight = document.body.classList.toggle('light-mode');
+            localStorage.setItem('wobot_theme', isLight ? 'light' : 'dark');
+            themeToggle.textContent = isLight ? '🌙' : '☀️';
+        });
+
+        function showSlide(index, direction = 1) {
+            currentSlide = Math.max(0, Math.min(index, slides.length - 1));
+            visited.add(currentSlide);
+
             slides.forEach((slide, i) => {
-                slide.classList.remove('active');
-                if (i === index) {
-                    slide.classList.add('active');
-                }
+                const isActive = i === currentSlide;
+                slide.classList.toggle('active', isActive);
+                slide.classList.toggle('from-left', isActive && direction < 0);
+                if (isActive) slide.scrollTop = 0;
             });
 
-            prevBtn.disabled = index === 0;
-            nextBtn.disabled = index === slides.length - 1;
-            counter.innerText = `${index + 1} / ${slides.length}`;
+            pills.forEach((pill, i) => {
+                pill.classList.toggle('active', i === currentSlide);
+                pill.classList.toggle('done', i !== currentSlide && visited.has(i));
+            });
+
+            dots.forEach((dot, i) => {
+                dot.classList.toggle('active', i === currentSlide);
+            });
+
+            prevBtn.disabled = currentSlide === 0;
+            nextBtn.disabled = currentSlide === slides.length - 1;
+            nextBtn.textContent = currentSlide === slides.length - 1 ? 'Done ✓' : 'Next →';
+            counter.textContent = `${currentSlide + 1} / ${slides.length}`;
+            progressFill.style.width = `${((currentSlide + 1) / slides.length) * 100}%`;
+
+            // Keep active pill scrolled into view on mobile
+            const activePill = pills[currentSlide];
+            if (activePill && typeof activePill.scrollIntoView === 'function') {
+                activePill.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+            }
         }
 
-        function changeSlide(direction) {
-            currentSlide += direction;
-            if (currentSlide < 0) currentSlide = 0;
-            if (currentSlide >= slides.length) currentSlide = slides.length - 1;
-            showSlide(currentSlide);
+        function goToSlide(targetIndex) {
+            if (targetIndex === currentSlide) return;
+            const direction = targetIndex > currentSlide ? 1 : -1;
+            showSlide(targetIndex, direction);
+        }
+
+        function changeSlide(delta) {
+            goToSlide(currentSlide + delta);
+        }
+
+        function openApp() {
+            try {
+                localStorage.setItem('wobot_has_visited', 'true');
+            } catch (e) { }
+            window.location.href = 'index.html';
+        }
+
+        // Top nav pill jumps
+        pills.forEach((pill) => {
+            pill.addEventListener('click', () => {
+                const idx = parseInt(pill.dataset.goto, 10);
+                if (!Number.isNaN(idx)) goToSlide(idx);
+            });
+        });
+
+        // Interactive Pit Map demo tiles
+        const pitTiles = Array.from(document.querySelectorAll('#pitDemoGrid .pit-tile'));
+        const pitReadout = document.getElementById('pitDemoReadout');
+        pitTiles.forEach((tile) => {
+            tile.addEventListener('click', () => {
+                pitTiles.forEach((t) => t.classList.remove('selected'));
+                tile.classList.add('selected');
+                if (pitReadout) pitReadout.textContent = tile.dataset.desc || '';
+            });
+        });
+
+        // Interactive Post-Match sample counter
+        function stepDemoCounter(delta) {
+            demoCount = Math.max(0, demoCount + delta);
+            const el = document.getElementById('demoCounterVal');
+            if (el) el.textContent = String(demoCount);
         }
 
         // Keyboard navigation
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'ArrowRight' && currentSlide < slides.length - 1) {
-                changeSlide(1);
-            } else if (e.key === 'ArrowLeft' && currentSlide > 0) {
-                changeSlide(-1);
+            const tag = (e.target && e.target.tagName || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+            if (e.key === 'ArrowRight') {
+                if (currentSlide < slides.length - 1) changeSlide(1);
+            } else if (e.key === 'ArrowLeft') {
+                if (currentSlide > 0) changeSlide(-1);
+            } else if (e.key === 'Home') {
+                goToSlide(0);
+            } else if (e.key === 'End') {
+                goToSlide(slides.length - 1);
             }
         });
 
-        // Swipe Gesture Handling
-        function handleGesture() {
-            const threshold = 50; // minimum distance for a swipe
-            if (touchendX < touchstartX - threshold) {
-                // Swipe Left (Next)
-                if (currentSlide < slides.length - 1) changeSlide(1);
+        // Swipe handling that ignores vertical scrolling
+        let touchStartX = 0;
+        let touchStartY = 0;
+
+        slideStage.addEventListener('touchstart', (e) => {
+            const t = e.changedTouches[0];
+            touchStartX = t.clientX;
+            touchStartY = t.clientY;
+        }, { passive: true });
+
+        slideStage.addEventListener('touchend', (e) => {
+            const t = e.changedTouches[0];
+            const dx = t.clientX - touchStartX;
+            const dy = t.clientY - touchStartY;
+            if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+                if (dx < 0 && currentSlide < slides.length - 1) changeSlide(1);
+                if (dx > 0 && currentSlide > 0) changeSlide(-1);
             }
-            if (touchendX > touchstartX + threshold) {
-                // Swipe Right (Prev)
-                if (currentSlide > 0) changeSlide(-1);
-            }
-        }
+        }, { passive: true });
 
-        document.addEventListener('touchstart', e => {
-            touchstartX = e.changedTouches[0].screenX;
-        }, false);
-
-        document.addEventListener('touchend', e => {
-            touchendX = e.changedTouches[0].screenX;
-            handleGesture();
-        }, false);
-
-        showSlide(currentSlide);
+        showSlide(0, 1);
     </script>
 </body>
 

@@ -15,6 +15,8 @@ export function applyTeamBranding() {
 
     document.getElementById('app-window-title').innerText = `${APP_CONFIG.teamName} ${APP_CONFIG.teamNumber} - ${APP_CONFIG.appTitle}`;
     document.getElementById('auth-team-title').innerText = `${APP_CONFIG.teamName} ${APP_CONFIG.teamNumber}`;
+    const qrTeamTitle = document.getElementById('qr-team-title');
+    if (qrTeamTitle) qrTeamTitle.innerText = `${APP_CONFIG.teamName} ${APP_CONFIG.teamNumber}`;
     document.getElementById('email').placeholder = `email@${APP_CONFIG.teamName}${APP_CONFIG.teamNumber}.com`;
 
     document.querySelectorAll('.dynamic-year-form-title').forEach(el => {

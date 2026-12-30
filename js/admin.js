@@ -1379,26 +1379,190 @@ export async function subscribeToLiveTelemetry() {
         .subscribe();
 }
 
-export async function generatePartnerLink() {
-    const token = Math.random().toString(36).substring(2, 10);
-    const expiresAt = new Date();
-    expiresAt.setHours(expiresAt.getHours() + 4);
+export async function createPartnerSharePass(hoursValid = 4) {
+    const hours = Math.max(1, parseInt(hoursValid, 10) || 4);
+    const token = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+        ? crypto.randomUUID().replace(/-/g, '').slice(0, 12)
+        : Math.random().toString(36).substring(2, 14);
+    const expiresAtDate = new Date(Date.now() + hours * 3600 * 1000);
+    const expiresAt = expiresAtDate.toISOString();
 
     const { error } = await sbClient.from('partner_tokens').insert({
         token_string: token,
-        expires_at: expiresAt.toISOString(),
+        expires_at: expiresAt,
         status: 'active'
     });
 
     if (error) {
         console.error("Error generating partner link:", error);
-        return null;
+        return { url: null, token: null, expiresAt: null, error };
     }
 
-    const url = new URL(window.location.href);
+    const url = new URL(`${window.location.origin}${window.location.pathname}`);
     url.searchParams.set('view', 'partner');
     url.searchParams.set('token', token);
-    return url.toString();
+    return { url: url.toString(), token, expiresAt, error: null };
+}
+
+export async function generatePartnerLink(hoursValid = 4) {
+    const res = await createPartnerSharePass(hoursValid);
+    if (res.error || !res.url) {
+        showToast(`Could not create partner link: ${res.error?.message || 'Check connection.'}`);
+        return null;
+    }
+    return res.url;
+}
+
+export async function openPartnerQRModal() {
+    let modal = document.getElementById('wobot-partner-qr-modal');
+    if (modal) modal.remove();
+
+    modal = document.createElement('div');
+    modal.id = 'wobot-partner-qr-modal';
+    modal.style.cssText = `
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.85);
+        z-index: 99999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        backdrop-filter: blur(4px);
+    `;
+
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.style.cssText = `
+        max-width: 460px;
+        width: 100%;
+        margin-bottom: 0;
+        background: var(--card-grey);
+        border: 2px solid var(--success-color);
+        border-radius: 12px;
+        padding: 22px;
+        text-align: center;
+        color: var(--text-white);
+        box-shadow: 0 16px 40px rgba(0,0,0,0.65);
+    `;
+
+    card.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+            <span style="font-weight:950; font-size:1.15rem; color:var(--success-color); letter-spacing:1px;">ALLIANCE SELECTION QR PASS</span>
+            <button type="button" id="partner-qr-close" aria-label="Close modal" style="background:transparent; border:1px solid var(--border-grey); color:var(--text-white); border-radius:6px; padding:4px 10px; cursor:pointer; font-weight:bold;">✕</button>
+        </div>
+        <p style="font-size:0.84rem; color:var(--text-muted); margin-bottom:14px;">
+            Alliance partners can scan this QR code to jump straight into the Draft Room (comparison slots, radar chart, and pick lists) — no login required.
+        </p>
+
+        <div style="display:flex; gap:8px; justify-content:center; margin-bottom:14px;">
+            <select id="partner-qr-hours" style="padding:8px 12px; border-radius:6px; background:var(--field-bg); color:var(--text-white); border:1px solid var(--border-light); font-size:0.84rem; font-weight:700;">
+                <option value="1">Valid for 1 Hour</option>
+                <option value="2">Valid for 2 Hours</option>
+                <option value="4" selected>Valid for 4 Hours</option>
+                <option value="8">Valid for 8 Hours</option>
+                <option value="24">Valid for 24 Hours</option>
+            </select>
+        </div>
+
+        <div id="partner-qr-box" style="background:#ffffff; padding:16px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; min-width:260px; min-height:260px; margin-bottom:14px;">
+            <span style="color:#111; font-weight:bold; font-size:0.85rem;">Generating QR Code...</span>
+        </div>
+
+        <div id="partner-qr-meta" style="font-size:0.75rem; color:var(--accent-color); font-weight:900; margin-bottom:10px; min-height:18px;"></div>
+
+        <input id="partner-qr-url-input" type="text" readonly placeholder="Share link will appear here..."
+            style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:1px solid var(--border-grey); background:var(--field-bg); color:var(--text-muted); font-size:0.75rem; margin-bottom:12px; text-align:center;" />
+
+        <div style="display:flex; gap:8px; justify-content:center;">
+            <button type="button" id="partner-qr-copy-btn" class="submit-btn" style="padding:10px 16px; font-size:0.82rem; flex:1; background:var(--success-color);">COPY LINK</button>
+            <button type="button" id="partner-qr-regen-btn" class="submit-btn" style="padding:10px 16px; font-size:0.82rem; flex:1; background:var(--field-bg); color:var(--text-white); border:1px solid var(--border-light); box-shadow:none;">NEW QR</button>
+        </div>
+    `;
+
+    modal.appendChild(card);
+    document.body.appendChild(modal);
+
+    const onKeyDown = (e) => {
+        if (e.key === 'Escape') closeModal();
+    };
+    const closeModal = () => {
+        document.removeEventListener('keydown', onKeyDown);
+        modal.remove();
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    document.getElementById('partner-qr-close').onclick = closeModal;
+    modal.onclick = (e) => {
+        if (e.target === modal) closeModal();
+    };
+
+    const hoursEl = document.getElementById('partner-qr-hours');
+    const qrBox = document.getElementById('partner-qr-box');
+    const urlInput = document.getElementById('partner-qr-url-input');
+    const metaEl = document.getElementById('partner-qr-meta');
+    const copyBtn = document.getElementById('partner-qr-copy-btn');
+    const regenBtn = document.getElementById('partner-qr-regen-btn');
+
+    let latestUrl = '';
+
+    async function buildAndRenderPartnerQR() {
+        const hours = parseInt(hoursEl.value, 10) || 4;
+        latestUrl = '';
+        urlInput.value = '';
+        copyBtn.disabled = true;
+        regenBtn.disabled = true;
+        metaEl.innerText = '';
+        qrBox.innerHTML = '<span style="color:#111; font-weight:bold; font-size:0.85rem;">Generating QR Code...</span>';
+
+        const res = await createPartnerSharePass(hours);
+        regenBtn.disabled = false;
+
+        if (res.error || !res.url) {
+            const msg = res.error?.message || 'Unable to save partner token. Check connection.';
+            qrBox.innerHTML = `<span style="color:#b91c1c; font-weight:800; font-size:0.82rem; max-width:220px;">QR generation failed: ${escapeHtml(msg)}</span>`;
+            showToast('Failed to generate partner QR code.');
+            return;
+        }
+
+        latestUrl = res.url;
+        urlInput.value = latestUrl;
+        copyBtn.disabled = false;
+
+        const expFormatted = new Date(res.expiresAt).toLocaleString([], {
+            weekday: 'short',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+        metaEl.innerText = `EVENT: ${(State.activeEventKey || 'PENDING').toUpperCase()} • EXPIRES: ${expFormatted}`;
+
+        const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=6&data=${encodeURIComponent(latestUrl)}`;
+        const img = document.createElement('img');
+        img.src = qrImgUrl;
+        img.alt = 'Alliance Selection Partner QR Code';
+        img.style.cssText = 'width:250px; height:250px; display:block;';
+        img.onerror = () => {
+            qrBox.innerHTML = '<span style="color:#b91c1c; font-weight:800; font-size:0.82rem; max-width:220px;">QR image could not load offline. Use the link below to share.</span>';
+        };
+        qrBox.innerHTML = '';
+        qrBox.appendChild(img);
+    }
+
+    hoursEl.onchange = buildAndRenderPartnerQR;
+    regenBtn.onclick = buildAndRenderPartnerQR;
+    copyBtn.onclick = async () => {
+        if (!latestUrl) return;
+        try {
+            await navigator.clipboard.writeText(latestUrl);
+            showToast('Alliance partner link copied!');
+        } catch (err) {
+            urlInput.select();
+            showToast('Select and copy the link shown above.');
+        }
+    };
+
+    await buildAndRenderPartnerQR();
 }
 
 window.generatePartnerLink = generatePartnerLink;
+window.openPartnerQRModal = openPartnerQRModal;

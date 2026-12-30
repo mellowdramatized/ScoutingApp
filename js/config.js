@@ -1,7 +1,13 @@
-if (!localStorage.getItem('wobot_has_visited')) {
-            localStorage.setItem('wobot_has_visited', 'true');
-            window.location.href = 'guide.html';
-        }
+const _initParams = new URLSearchParams(window.location.search);
+const _initView = _initParams.get('view');
+const _isPassLink = (_initView === 'scouter' || _initView === 'partner') && Boolean(_initParams.get('token'));
+
+if (_isPassLink || localStorage.getItem('wobot_temp_scouter_pass')) {
+    localStorage.setItem('wobot_has_visited', 'true');
+} else if (!localStorage.getItem('wobot_has_visited')) {
+    localStorage.setItem('wobot_has_visited', 'true');
+    window.location.href = 'guide.html';
+}
 
 export const APP_CONFIG = {
             teamNumber: "141",

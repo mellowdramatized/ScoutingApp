@@ -7,7 +7,7 @@ import { renderDynamicMatchForm, renderDynamicPitFields, adjustMatchCounter, upd
 import * as DraftModule from './draft.js';
 import { renderMasterRoster, launchDrillDownProfile, triggerScheduleDrillDown, handleProfileReturn, exportMergedStatboticsData, downloadRosterCSV, saveStrategistNote, rescoutCurrentProfileTeam } from './roster.js';
 import { predictAllianceScore, loadTeamSchedule, jumpToNextMatch, openMatchVideo, closeMatchVideo, loadLiveStream } from './schedule.js';
-import { loadAdminTelemetry, renderAdminScouterPool, selectScouterPoolPreset, purgeTempScouters, wipeAssignments, autoAssign, manualAssign, populateManualDispatchDropdowns, toggleAdminMessageFields, sendAdminMessage, loadAdminSentMessages, deleteAdminMessage, openRescoutDispatchModal, loadUserAdminTable, assignAllToScouter, setGlobalEvent, runAutoDNP, subscribeToLiveTelemetry, generatePartnerLink, initSeasonBuilder, renderSeasonBuilder, syncSeasonBuilderFromDOM, sbPitTypeChanged, sbAddGamePiece, sbRemoveGamePiece, sbAddLocation, sbRemoveLocation, sbAddEndgameOption, sbRemoveEndgameOption, sbAddRankingPoint, sbRemoveRankingPoint, sbAddPitField, sbRemovePitField, sbStartNewSeason, sbResetTo2026Default, sbLoadSelectedSeason, sbSaveSeasonConfig } from './admin.js';
+import { loadAdminTelemetry, renderAdminScouterPool, selectScouterPoolPreset, purgeTempScouters, wipeAssignments, autoAssign, manualAssign, populateManualDispatchDropdowns, toggleAdminMessageFields, sendAdminMessage, loadAdminSentMessages, deleteAdminMessage, openRescoutDispatchModal, loadUserAdminTable, assignAllToScouter, setGlobalEvent, runAutoDNP, subscribeToLiveTelemetry, generatePartnerLink, openPartnerQRModal, initSeasonBuilder, renderSeasonBuilder, syncSeasonBuilderFromDOM, sbPitTypeChanged, sbAddGamePiece, sbRemoveGamePiece, sbAddLocation, sbRemoveLocation, sbAddEndgameOption, sbRemoveEndgameOption, sbAddRankingPoint, sbRemoveRankingPoint, sbAddPitField, sbRemovePitField, sbStartNewSeason, sbResetTo2026Default, sbLoadSelectedSeason, sbSaveSeasonConfig } from './admin.js';
 import { renderPitMap } from './pitmap.js';
 import { initRadialMenu } from './radial.js';
 
@@ -1405,6 +1405,9 @@ export function initPermissionsUI() {
         document.getElementById('btn-schedule')?.classList.remove('hidden');
         document.getElementById('btn-compare')?.classList.remove('hidden');
         document.getElementById('btn-stream')?.classList.remove('hidden');
+        if (!State.isGuestSession && State.userRole !== 'TEMP SCOUT') {
+            document.getElementById('btn-partner-qr-compare')?.classList.remove('hidden');
+        }
     }
     if (['admin', 'owner'].includes(State.currentUserRole)) {
         document.getElementById('btn-admin')?.classList.remove('hidden');
@@ -1488,7 +1491,8 @@ function createEncodedScoutToken(hoursValid = 18, unlockRoster = false) {
 function parseEncodedScoutToken(token) {
     if (!token || !token.startsWith('WBT_')) return null;
     try {
-        const b64 = token.slice(4).replace(/-/g, '+').replace(/_/g, '/');
+        const b64Raw = token.slice(4).replace(/-/g, '+').replace(/_/g, '/');
+        const b64 = b64Raw.padEnd(Math.ceil(b64Raw.length / 4) * 4, '=');
         const decoded = atob(b64);
         const [prefix, eventKey, expStr, modeFlag] = decoded.split('|');
         const expiresAt = parseInt(expStr, 10);
@@ -1670,76 +1674,110 @@ function installGuestAuthShim(guestEmail, guestName, guestUuid) {
     };
 }
 
-/**
- * Prompts a new QR Scouter for their first name on first scan so their pit/match forms
- * and leaderboard stats are attributed to them.
- */
-function promptForGuestScouterName(existingName = '') {
+function showQrEntryStatus(message, eventKey = '') {
+    const screen = document.getElementById('qr-entry-screen');
+    const authScreen = document.getElementById('auth-screen');
+    const appContainer = document.getElementById('app-container');
+    const statusPanel = document.getElementById('qr-status-panel');
+    const statusText = document.getElementById('qr-status-text');
+    const nameForm = document.getElementById('qr-name-form');
+    const badge = document.getElementById('qr-event-badge');
+
+    document.documentElement.classList.add('pass-boot-mode');
+    authScreen?.classList.add('hidden');
+    appContainer?.classList.add('hidden');
+    screen?.classList.remove('hidden');
+
+    if (badge) {
+        if (eventKey) {
+            badge.innerText = `EVENT: ${eventKey.toUpperCase()}`;
+            badge.classList.remove('hidden');
+        } else {
+            badge.classList.add('hidden');
+        }
+    }
+
+    nameForm?.classList.add('hidden');
+    statusPanel?.classList.remove('hidden');
+    if (statusText) statusText.innerText = message;
+}
+
+function hideQrEntryScreen() {
+    document.documentElement.classList.remove('pass-boot-mode');
+    document.getElementById('qr-entry-screen')?.classList.add('hidden');
+}
+
+function showQrNameEntryForm(onJoin, eventKey = '') {
+    const screen = document.getElementById('qr-entry-screen');
+    const authScreen = document.getElementById('auth-screen');
+    const appContainer = document.getElementById('app-container');
+    const statusPanel = document.getElementById('qr-status-panel');
+    const nameForm = document.getElementById('qr-name-form');
+    const input = document.getElementById('qr-scouter-name-input');
+    const btn = document.getElementById('qr-scouter-start-btn');
+    const errDiv = document.getElementById('qr-entry-error');
+    const badge = document.getElementById('qr-event-badge');
+
+    document.documentElement.classList.add('pass-boot-mode');
+    authScreen?.classList.add('hidden');
+    appContainer?.classList.add('hidden');
+    screen?.classList.remove('hidden');
+
+    if (badge) {
+        if (eventKey) {
+            badge.innerText = `EVENT: ${eventKey.toUpperCase()}`;
+            badge.classList.remove('hidden');
+        } else {
+            badge.classList.add('hidden');
+        }
+    }
+
+    statusPanel?.classList.add('hidden');
+    nameForm?.classList.remove('hidden');
+    if (errDiv) errDiv.innerText = '';
+    if (btn) {
+        btn.disabled = false;
+        btn.innerText = 'START SCOUTING';
+    }
+    if (input) {
+        input.disabled = false;
+        input.style.borderColor = '';
+        input.focus();
+    }
+
     return new Promise((resolve) => {
-        if (existingName && existingName.trim().length > 0) {
-            resolve(existingName.trim());
+        if (!nameForm || !input || !btn) {
+            resolve(false);
             return;
         }
 
-        const overlay = document.createElement('div');
-        overlay.style.cssText = `
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.92);
-            z-index: 100000;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 16px;
-        `;
-
-        const box = document.createElement('div');
-        box.className = 'card';
-        box.style.cssText = `
-            max-width: 380px;
-            width: 100%;
-            background: var(--bg-dark, #121212);
-            border: 2px solid var(--primary-color, #ff4444);
-            border-radius: 12px;
-            padding: 24px;
-            text-align: center;
-            color: #fff;
-        `;
-
-        box.innerHTML = `
-            <div style="font-weight:950; font-size:1.3rem; color:var(--primary-color); margin-bottom:8px;">
-                WOBOT QUICK SCOUT PASS
-            </div>
-            <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:16px;">
-                Enter your First Name + Last Initial to track your scouting progress and receive auto-assigned teams today:
-            </p>
-            <input id="guest-scouter-name-input" type="text" placeholder="e.g., Alex M" maxlength="30"
-                style="width:100%; box-sizing:border-box; padding:12px; border-radius:8px; border:1px solid var(--border-grey); background:var(--bg-black, #000); color:#fff; font-size:1rem; font-weight:bold; text-align:center; margin-bottom:14px;" />
-            <button id="guest-scouter-start-btn" class="submit-btn" style="width:100%; padding:12px; font-size:0.95rem;">
-                START SCOUTING
-            </button>
-        `;
-
-        overlay.appendChild(box);
-        document.body.appendChild(overlay);
-
-        const input = box.querySelector('#guest-scouter-name-input');
-        const btn = box.querySelector('#guest-scouter-start-btn');
-        input.focus();
-
-        const submitName = () => {
+        nameForm.onsubmit = async (e) => {
+            e.preventDefault();
             const clean = input.value.trim().replace(/[^a-zA-Z0-9 _-]/g, '').trim();
             if (clean.length < 2) {
-                input.style.borderColor = 'var(--danger-color, #ff4444)';
+                input.style.borderColor = 'var(--danger-color, #dc3545)';
+                if (errDiv) errDiv.innerText = 'Please enter your name (at least 2 characters).';
+                input.focus();
                 return;
             }
-            overlay.remove();
-            resolve(clean);
-        };
 
-        btn.onclick = submitName;
-        input.onkeydown = (e) => {
-            if (e.key === 'Enter') submitName();
+            input.style.borderColor = '';
+            if (errDiv) errDiv.innerText = '';
+            input.disabled = true;
+            btn.disabled = true;
+            btn.innerText = 'JOINING...';
+
+            try {
+                await onJoin(clean);
+                resolve(true);
+            } catch (err) {
+                console.error('[QR Pass] Join failed:', err);
+                input.disabled = false;
+                btn.disabled = false;
+                btn.innerText = 'START SCOUTING';
+                if (errDiv) errDiv.innerText = err?.message || 'Could not start session. Please try again.';
+                input.focus();
+            }
         };
     });
 }
@@ -1771,17 +1809,20 @@ export async function checkPartnerMode() {
         let isValid = false;
         let expiresAtIso = savedPass?.expiresAt || null;
         let unlockRoster = savedPass?.unlockRoster || false;
+        let tokenEventKey = '';
 
-        // First check self-verifying WBT_ token
+        // First check self-verifying WBT_ token (instant, no network wait)
         const parsedToken = parseEncodedScoutToken(token);
         if (parsedToken) {
             isValid = true;
             expiresAtIso = parsedToken.expiresAt;
             unlockRoster = parsedToken.unlockRoster;
+            tokenEventKey = parsedToken.eventKey || '';
         }
 
         // Also check partner_tokens table if not yet verified
         if (!isValid) {
+            showQrEntryStatus('VERIFYING SCOUT PASS...');
             const { data } = await sbClient.from('partner_tokens')
                 .select('*')
                 .eq('token_string', token)
@@ -1795,71 +1836,92 @@ export async function checkPartnerMode() {
         }
 
         if (isValid) {
-            const scouterName = await promptForGuestScouterName(savedPass?.scouterName || '');
+            const completeQrJoin = async (scouterName) => {
+                // Prefer real Supabase Anonymous Sign-In so Temp Scouters get a real UID,
+                // profiles row (visible in Auto-Balance Roster), and authenticated RLS access.
+                const anonRes = await signInAnonymousTempScouter(scouterName);
+                if (anonRes.isSupabaseAuth && anonRes.session) {
+                    if (anonRes.isTemp !== false) {
+                        localStorage.setItem(TEMP_SCOUTER_STORAGE_KEY, JSON.stringify({
+                            token,
+                            scouterName,
+                            guestEmail: anonRes.email,
+                            guestUuid: anonRes.user.id,
+                            expiresAt: expiresAtIso,
+                            unlockRoster,
+                            isAnonymousAuth: true
+                        }));
+                    }
 
-            // Prefer real Supabase Anonymous Sign-In so Temp Scouters get a real UID,
-            // profiles row (visible in Auto-Balance Roster), and authenticated RLS access.
-            const anonRes = await signInAnonymousTempScouter(scouterName);
-            if (anonRes.isSupabaseAuth && anonRes.session) {
+                    await launchSecureSession(anonRes.session);
+                    showToast(`Welcome, ${scouterName}! Temp Scouter Pass active.`);
+                    return;
+                }
+
+                // Fallback if Anonymous Sign-Ins are not yet enabled in Supabase Dashboard
+                console.warn('[QR Pass] Falling back to local guest shim (enable Supabase Anonymous Sign-Ins for full Auto-Balance inclusion):', anonRes.error?.message);
+                const fallbackSlug = scouterName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'scout';
+                const guestEmail = savedPass?.guestEmail || `${fallbackSlug}@guest.wobot`;
+                const guestUuid = savedPass?.guestUuid || crypto.randomUUID();
+
                 localStorage.setItem(TEMP_SCOUTER_STORAGE_KEY, JSON.stringify({
                     token,
                     scouterName,
-                    guestEmail: anonRes.email,
-                    guestUuid: anonRes.user.id,
+                    guestEmail,
+                    guestUuid,
                     expiresAt: expiresAtIso,
                     unlockRoster,
-                    isAnonymousAuth: true
+                    isAnonymousAuth: false
                 }));
 
-                await launchSecureSession(anonRes.session);
+                State.isGuestSession = true;
+                State.currentUser = guestEmail;
+                State.currentUserId = guestUuid;
+                State.currentUserRole = unlockRoster ? 'strategist' : 'scouter';
+                State.userRole = 'TEMP SCOUT';
+                State.userTitle = 'TEMP SCOUT';
+
+                installGuestAuthShim(guestEmail, scouterName, guestUuid);
+
+                const authScreen = document.getElementById('auth-screen');
+                const appContainer = document.getElementById('app-container');
+                const navTabs = document.querySelector('.nav-tabs');
+                const userInfoBar = document.querySelector('.user-info-bar');
+                const userDisplay = document.getElementById('user-display');
+
+                hideQrEntryScreen();
+                if (authScreen) authScreen.classList.add('hidden');
+                if (appContainer) appContainer.classList.remove('hidden');
+                if (navTabs) navTabs.classList.remove('hidden');
+                if (userInfoBar) userInfoBar.classList.remove('hidden');
+                if (userDisplay) userDisplay.innerText = scouterName.toUpperCase();
+
+                initPermissionsUI();
+                startTelemetrySession(guestUuid, `${scouterName} (QR)`);
+
+                await fetchGlobalEventKey();
+                await performBackgroundSync();
                 showToast(`Welcome, ${scouterName}! Temp Scouter Pass active.`);
-                return true;
+            };
+
+            const existingName = (savedPass?.scouterName || '').trim();
+            if (existingName) {
+                showQrEntryStatus(`WELCOME BACK, ${existingName.toUpperCase()}...`, tokenEventKey);
+                try {
+                    await completeQrJoin(existingName);
+                    return true;
+                } catch (err) {
+                    console.error('[QR Pass] Auto-resume failed:', err);
+                    await showQrNameEntryForm(completeQrJoin, tokenEventKey);
+                    return true;
+                }
             }
 
-            // Fallback if Anonymous Sign-Ins are not yet enabled in Supabase Dashboard
-            console.warn('[QR Pass] Falling back to local guest shim (enable Supabase Anonymous Sign-Ins for full Auto-Balance inclusion):', anonRes.error?.message);
-            const fallbackSlug = scouterName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'scout';
-            const guestEmail = savedPass?.guestEmail || `${fallbackSlug}@guest.wobot`;
-            const guestUuid = savedPass?.guestUuid || crypto.randomUUID();
-
-            localStorage.setItem(TEMP_SCOUTER_STORAGE_KEY, JSON.stringify({
-                token,
-                scouterName,
-                guestEmail,
-                guestUuid,
-                expiresAt: expiresAtIso,
-                unlockRoster,
-                isAnonymousAuth: false
-            }));
-
-            State.isGuestSession = true;
-            State.currentUser = guestEmail;
-            State.currentUserId = guestUuid;
-            State.currentUserRole = unlockRoster ? 'strategist' : 'scouter';
-            State.userRole = 'TEMP SCOUT';
-            State.userTitle = 'TEMP SCOUT';
-
-            installGuestAuthShim(guestEmail, scouterName, guestUuid);
-
-            const authScreen = document.getElementById('auth-screen');
-            const appContainer = document.getElementById('app-container');
-            const navTabs = document.querySelector('.nav-tabs');
-            const userInfoBar = document.querySelector('.user-info-bar');
-
-            if (authScreen) authScreen.classList.add('hidden');
-            if (appContainer) appContainer.classList.remove('hidden');
-            if (navTabs) navTabs.classList.remove('hidden');
-            if (userInfoBar) userInfoBar.classList.remove('hidden');
-
-            initPermissionsUI();
-            startTelemetrySession(guestUuid, `${scouterName} (QR)`);
-
-            await fetchGlobalEventKey();
-            await performBackgroundSync();
-            showToast(`Welcome, ${scouterName}! Temp Scouter Pass active.`);
+            await showQrNameEntryForm(completeQrJoin, tokenEventKey);
             return true;
         } else {
             localStorage.removeItem(TEMP_SCOUTER_STORAGE_KEY);
+            hideQrEntryScreen();
             alert('This Temp Scouter QR Pass is invalid or has expired.');
             urlParams.delete('view');
             urlParams.delete('token');
@@ -1871,11 +1933,12 @@ export async function checkPartnerMode() {
 
     // 2. EXISTING ALLIANCE PARTNER MODE (?view=partner&token=...)
     if (view === 'partner' && token) {
+        showQrEntryStatus('OPENING PARTNER DASHBOARD...');
         const { data } = await sbClient.from('partner_tokens')
             .select('*')
             .eq('token_string', token)
             .eq('status', 'active')
-            .single();
+            .maybeSingle();
 
         if (data && new Date(data.expires_at) > new Date()) {
             const authScreen = document.getElementById('auth-screen');
@@ -1883,10 +1946,12 @@ export async function checkPartnerMode() {
             const navTabs = document.querySelector('.nav-tabs');
             const userInfoBar = document.querySelector('.user-info-bar');
 
+            hideQrEntryScreen();
             if (authScreen) authScreen.classList.add('hidden');
             if (appContainer) appContainer.classList.remove('hidden');
             if (navTabs) navTabs.classList.add('hidden');
             if (userInfoBar) userInfoBar.classList.add('hidden');
+            document.getElementById('btn-partner-qr-compare')?.classList.add('hidden');
 
             State.isGuestSession = true;
             State.currentUserRole = 'strategist';
@@ -1899,6 +1964,7 @@ export async function checkPartnerMode() {
 
             return true;
         } else {
+            hideQrEntryScreen();
             alert('Invalid or expired partner token.');
             urlParams.delete('view');
             urlParams.delete('token');
@@ -1907,6 +1973,8 @@ export async function checkPartnerMode() {
             return false;
         }
     }
+
+    hideQrEntryScreen();
     return false;
 }
 
@@ -2025,6 +2093,7 @@ window.setGlobalEvent = setGlobalEvent;
 window.runAutoDNP = runAutoDNP;
 window.subscribeToLiveTelemetry = subscribeToLiveTelemetry;
 window.generatePartnerLink = generatePartnerLink;
+window.openPartnerQRModal = openPartnerQRModal;
 window.initSeasonBuilder = initSeasonBuilder;
 window.renderSeasonBuilder = renderSeasonBuilder;
 window.syncSeasonBuilderFromDOM = syncSeasonBuilderFromDOM;

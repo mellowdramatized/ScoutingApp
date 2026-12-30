@@ -166,30 +166,39 @@ export async function signInAnonymousTempScouter(scouterName) {
         if (existingSession?.user) {
             const { data: existingProfile } = await sbClient
                 .from('profiles')
-                .select('email, display_name, is_temp')
+                .select('email, display_name, role, is_temp')
                 .eq('id', existingSession.user.id)
                 .maybeSingle();
+
+            const isExistingTemp = Boolean(
+                existingSession.user.is_anonymous
+                || existingProfile?.is_temp
+                || existingSession.user.user_metadata?.is_temp_scouter
+            );
 
             const email = existingSession.user.email
                 || existingProfile?.email
                 || `${baseSlug}_${existingSession.user.id.slice(0, 4)}@guest.wobot`;
 
-            await sbClient.from('profiles').upsert({
-                id: existingSession.user.id,
-                email,
-                role: 'scouter',
-                display_name: cleanName || existingProfile?.display_name || baseSlug,
-                is_temp: true,
-                active_event: State.activeEventKey && State.activeEventKey !== 'Pending...' ? State.activeEventKey : null,
-                checked_in: true,
-                last_seen: new Date().toISOString()
-            }, { onConflict: 'id' });
+            if (isExistingTemp) {
+                await sbClient.from('profiles').upsert({
+                    id: existingSession.user.id,
+                    email,
+                    role: 'scouter',
+                    display_name: cleanName || existingProfile?.display_name || baseSlug,
+                    is_temp: true,
+                    active_event: State.activeEventKey && State.activeEventKey !== 'Pending...' ? State.activeEventKey : null,
+                    checked_in: true,
+                    last_seen: new Date().toISOString()
+                }, { onConflict: 'id' });
+            }
 
             return {
                 user: existingSession.user,
                 session: existingSession,
                 email,
                 isSupabaseAuth: true,
+                isTemp: isExistingTemp,
                 error: null
             };
         }
@@ -245,6 +254,7 @@ export async function signInAnonymousTempScouter(scouterName) {
         session: data.session,
         email: finalEmail,
         isSupabaseAuth: true,
+        isTemp: true,
         error: null
     };
 }
@@ -400,6 +410,8 @@ export async function bootApplication() {
 }
 
 export function showAuthScreen() {
+    document.documentElement.classList.remove('pass-boot-mode');
+    document.getElementById('qr-entry-screen')?.classList.add('hidden');
     document.getElementById('auth-screen').classList.remove('hidden');
     document.getElementById('app-container').classList.add('hidden');
     State.currentUser = null;
@@ -453,6 +465,8 @@ export async function launchSecureSession(session) {
         State.userTitle = State.userRole;
     }
 
+    document.documentElement.classList.remove('pass-boot-mode');
+    document.getElementById('qr-entry-screen')?.classList.add('hidden');
     document.getElementById('auth-screen').classList.add('hidden');
     document.getElementById('app-container').classList.remove('hidden');
     document.getElementById('user-display').innerText = (profile?.display_name || State.currentUser.split('@')[0]).toUpperCase();

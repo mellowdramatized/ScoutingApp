@@ -19,6 +19,30 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <link rel="stylesheet" href="css/main.css">
+    <style>
+        html.pass-boot-mode #auth-screen {
+            display: none !important;
+        }
+    </style>
+    <script>
+        (function () {
+            try {
+                var params = new URLSearchParams(window.location.search);
+                var view = params.get('view');
+                var hasPassParam = (view === 'scouter' || view === 'partner') && Boolean(params.get('token'));
+                var hasValidSavedPass = false;
+                var rawPass = localStorage.getItem('wobot_temp_scouter_pass');
+                if (rawPass) {
+                    var parsed = JSON.parse(rawPass);
+                    hasValidSavedPass = Boolean(parsed && parsed.expiresAt && new Date(parsed.expiresAt) > new Date());
+                }
+                if (hasPassParam || hasValidSavedPass) {
+                    document.documentElement.classList.add('pass-boot-mode');
+                    localStorage.setItem('wobot_has_visited', 'true');
+                }
+            } catch (e) { }
+        })();
+    </script>
 </head>
 
 <body>
@@ -41,6 +65,43 @@
                     <h2 class="sub-title" style="margin:0; border:none;">Video Footage</h2>
                     <div class="video-wrapper" id="video-frame-container"></div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="qr-entry-screen" class="hidden"
+        style="min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px;">
+        <div style="text-align:center; width:100%; max-width:460px;">
+            <h1 id="qr-team-title" style="border:none; font-size: clamp(2.4rem, 8vw, 3.6rem); margin-bottom: 4px;">WOBOT 141</h1>
+            <p
+                style="letter-spacing: 6px; color: var(--accent-color); margin-bottom: 24px; font-weight: 900; font-size: 1rem; text-transform: uppercase;">
+                QUICK SCOUT PASS
+            </p>
+            <div class="scout-form" style="max-width:460px; padding:32px 24px; gap:18px;">
+                <div id="qr-event-badge" class="hidden"
+                    style="align-self:center; color:var(--accent-color); font-weight:900; letter-spacing:2px; font-size:0.8rem; padding:5px 12px; border:1px dashed var(--accent-color); border-radius:6px;">
+                </div>
+
+                <div id="qr-status-panel" class="hidden" style="padding:12px 0;">
+                    <p id="qr-status-text" style="color:var(--text-muted); font-weight:900; letter-spacing:1.5px; text-transform:uppercase; font-size:0.9rem; margin:0;">
+                        OPENING DASHBOARD...
+                    </p>
+                </div>
+
+                <form id="qr-name-form" class="hidden" style="display:flex; flex-direction:column; gap:18px; text-align:left;">
+                    <p style="font-size:0.92rem; color:var(--text-muted); margin:0; text-align:center;">
+                        Enter your name and you're in — no account or password needed.
+                    </p>
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <label for="qr-scouter-name-input">YOUR NAME (FIRST + LAST INITIAL)</label>
+                        <input type="text" id="qr-scouter-name-input" placeholder="e.g. Alex M" maxlength="30"
+                            autocomplete="name" enterkeyhint="go" required>
+                    </div>
+                    <button type="submit" id="qr-scouter-start-btn" class="submit-btn">START SCOUTING</button>
+                    <div id="qr-entry-error"
+                        style="color:var(--danger-color); font-weight:900; font-size:0.9rem; text-align:center; min-height:22px;">
+                    </div>
+                </form>
             </div>
         </div>
     </div>
@@ -490,12 +551,14 @@
         </div>
 
         <div id="view-compare" class="view-section hidden h-full">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom: 10px;">
                 <h1 style="color: var(--admin-color); border-color: var(--admin-color); margin-bottom: 0;">Draft Room
                 </h1>
-                <div>
+                <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+                    <button type="button" id="btn-partner-qr-compare" class="hidden" onclick="openPartnerQRModal()"
+                        style="background:var(--bg-black); color:var(--accent-color); border:1px solid var(--accent-color); padding:8px 15px; border-radius:6px; font-weight:bold; cursor:pointer;">SHARE QR</button>
                     <button onclick="clearPicklists()"
-                        style="background:var(--bg-black); color:var(--danger-color); border:1px solid var(--danger-color); padding:8px 15px; border-radius:6px; font-weight:bold; cursor:pointer; margin-right: 10px;">CLEAR
+                        style="background:var(--bg-black); color:var(--danger-color); border:1px solid var(--danger-color); padding:8px 15px; border-radius:6px; font-weight:bold; cursor:pointer;">CLEAR
                         LISTS</button>
                     <button onclick="exportPicklists()"
                         style="background:var(--success-color); color:white; border:none; padding:8px 15px; border-radius:6px; font-weight:bold; cursor:pointer;">EXPORT
@@ -839,9 +902,12 @@
             <div id="admin-tab-tools" class="admin-tab-pane hidden">
                 <div class="admin-two-col" style="margin-bottom: 24px;">
                     <div class="card" style="margin-bottom: 0;">
-                        <h2 class="sub-title">Generate Alliance Partner Link</h2>
-                        <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">Generate a secure, temporary link (valid for 4 hours) to share your dashboard with alliance partners.</p>
-                        <button onclick="generatePartnerLink().then(url => { if(url) { navigator.clipboard.writeText(url); alert('Partner link copied to clipboard!'); } })" class="submit-btn" style="background:var(--success-color); width:100%; padding:18px 25px; font-size: 0.9rem;">GENERATE &amp; COPY LINK</button>
+                        <h2 class="sub-title">Share Alliance Selection Tool</h2>
+                        <p style="color:var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">Generate a secure, temporary QR code or link so alliance partners can open the Draft Room without logging in.</p>
+                        <div style="display:flex; flex-direction:column; gap:10px;">
+                            <button type="button" onclick="openPartnerQRModal()" class="submit-btn" style="background:var(--success-color); width:100%; padding:16px 25px; font-size: 0.9rem;">SHOW QR CODE &amp; LINK</button>
+                            <button type="button" onclick="generatePartnerLink().then(url => { if(url) { navigator.clipboard.writeText(url).then(() => showToast('Partner link copied to clipboard!')).catch(() => prompt('Copy partner link:', url)); } })" class="submit-btn" style="background:var(--field-bg); color:var(--text-white); border:1px solid var(--border-light); box-shadow:none; width:100%; padding:12px 25px; font-size: 0.85rem;">QUICK COPY 4-HR LINK</button>
+                        </div>
                     </div>
                     <div class="card" style="border: 2px solid var(--accent-color); margin-bottom: 0;">
                         <h2 class="sub-title" style="color: var(--accent-color);">Draft Board Overrides</h2>
